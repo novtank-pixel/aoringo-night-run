@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="あおりんご">
+<meta name="theme-color" content="#0b1026">
+<meta name="robots" content="noindex,nofollow">
+<title>あおりんごナイトラン</title>
+<meta name="claude:search" content="スマホで遊ぶ横スクロールのアクションゲーム。左右移動・ダッシュ・ジャンプで夜の遊園地を進み、青りんごを集め、敵を踏んでスコアを競う。画面下の十字ボタンと丸ボタン、またはキーボードで操作する。プラットフォーマー、ジャンプアクション。">
+<style>
+:root{--bs:min(84px,21vw)}
+html,body{margin:0;height:100%;background:#0b1026;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+  font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;color:#fff}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center}
+#stage{position:relative;flex:none;background:#101642;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#mute,#fs{position:absolute;right:1.5%;top:13%;width:2.6em;height:2.6em;border-radius:50%;border:0;
+  background:rgba(10,12,40,.55);color:#fff;font-size:1em;padding:0;z-index:5}
+#fs{top:calc(13% + 3.1em);display:flex;align-items:center;justify-content:center}
+#fs.none{display:none}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(8,10,36,.72);z-index:4;font-size:10px}
+#overlay.hide{display:none}
+#panel{text-align:center;max-width:86%}
+#panel h1{margin:0 0 .25em;font-size:3em;line-height:1.15;color:#b8f27a;text-shadow:0 .08em 0 #2d6a2d}
+#panel h2{margin:0;font-size:1.9em;line-height:1.3;color:#ffe27a}
+#panel .big span{font-size:.42em;font-weight:700;margin-left:.9em;color:#ffe27a;vertical-align:middle}
+#panel p.tight{margin:.1em 0;line-height:1.4}
+#panel p{margin:.35em 0;font-size:1.35em;line-height:1.5}
+#panel .small{font-size:1.1em;opacity:.85}
+#panel .big{font-size:2.3em;font-weight:800;margin:0;line-height:1.3}
+#panel .chars{display:flex;gap:.6em;justify-content:center;margin:.4em 0 .1em;flex:none}
+#panel button.ch span{white-space:nowrap}
+#panel button.ch{margin:0;padding:.3em .5em .35em;font-size:1.15em;font-weight:700;color:#fff;background:rgba(255,255,255,.1);
+  border:.16em solid rgba(255,255,255,.3);border-radius:.9em;box-shadow:none;display:flex;flex-direction:column;align-items:center;min-width:5.6em}
+#panel button.ch canvas{width:3.4em;height:3.4em;display:block}
+#panel button.ch.on{background:rgba(170,235,100,.3);border-color:#b8f27a}
+#panel button.ch:active{transform:none;box-shadow:none}
+#panel{max-width:94%}
+#panel .row2{display:flex;gap:.9em;justify-content:center;align-items:center}
+#panel .namebox{display:flex;flex-direction:column;align-items:center;gap:.25em;font-size:1.1em;font-weight:700}
+#panel input{font:inherit;font-size:max(16px,1.3em);font-weight:700;width:5em;padding:.2em .3em;border-radius:.5em;
+  border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.95);color:#12301a;text-align:center;
+  -webkit-user-select:text;user-select:text;touch-action:auto}
+#panel .btnrow{display:flex;gap:1em;justify-content:center;align-items:center;margin-top:.5em}
+#panel button.sub{font-size:1.25em;color:#fff;background:rgba(255,255,255,.12);border:.14em solid rgba(255,255,255,.4);
+  box-shadow:none;padding:.5em 1.1em}
+#panel button.sub:active{transform:none;box-shadow:none}
+#panel .rank{margin:.3em auto .4em;width:24em;max-width:100%}
+#panel .rrow{display:flex;align-items:center;gap:.6em;font-size:1.25em;line-height:1.4;padding:0 .6em;border-radius:.5em;text-align:left}
+#panel .rrow.me{background:rgba(170,235,100,.25)}
+#panel .rrow b{width:1.4em;text-align:right;color:#ffe27a}
+#panel .rrow i{width:.8em;height:.8em;border-radius:50%;flex:none}
+#panel .rrow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#panel .rrow em{font-style:normal;font-weight:800}
+#panel button{font:inherit;font-size:1.7em;font-weight:800;color:#12301a;background:#b8f27a;
+  border:0;border-radius:999px;padding:.45em 1.6em;box-shadow:0 .2em 0 #4c9a3c}
+#panel button:active{transform:translateY(.12em);box-shadow:0 .08em 0 #4c9a3c}
+#controls{flex:1;width:100%;position:relative;min-height:150px}
+#pad{position:absolute;left:5%;top:18%;width:min(42vw,200px);height:92px;display:flex;gap:8px}
+.arrow{flex:1;border-radius:18px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);
+  display:flex;align-items:center;justify-content:center;font-size:32px;pointer-events:none}
+#btns{position:absolute;right:4%;top:12%;width:calc(var(--bs)*2 + 14px);height:calc(var(--bs)*1.6)}
+.btn{position:absolute;width:var(--bs);height:var(--bs);border-radius:50%;background:rgba(255,255,255,.12);
+  border:2px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;pointer-events:none;box-sizing:border-box}
+#bB{left:0;bottom:0}
+#bA{right:0;top:0}
+.arrow.on,.btn.on{background:rgba(170,235,100,.6);border-color:#d9ffb0}
+@media (orientation:landscape){
+  :root{--bs:min(76px,20vh)}
+  #app{flex-direction:row;justify-content:center}
+  #controls{position:absolute;inset:0;min-height:0;pointer-events:none;z-index:2}
+  #pad,#btns{pointer-events:auto;top:auto;opacity:.8}
+  #pad{left:1.5%;bottom:8%;width:150px;height:78px}
+  #btns{right:1.5%;bottom:6%}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <button id="mute" aria-label="音の入り切り">♪</button>
+    <button id="fs" aria-label="全画面の入り切り"><svg viewBox="0 0 16 16" width="55%" height="55%" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
+    <div id="overlay"><div id="panel"></div></div>
+  </div>
+  <div id="controls">
+    <div id="pad"><div class="arrow" id="aL">◀</div><div class="arrow" id="aR">▶</div></div>
+    <div id="btns"><div class="btn" id="bB">ダッシュ</div><div class="btn" id="bA">ジャンプ</div></div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
