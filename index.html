@@ -19,9 +19,10 @@ html,body{margin:0;height:100%;background:#0b1026;overflow:hidden;overscroll-beh
 #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center}
 #stage{position:relative;flex:none;background:#101642;overflow:hidden}
 canvas{display:block;width:100%;height:100%}
-#mute,#fs{position:absolute;right:1.5%;top:13%;width:2.6em;height:2.6em;border-radius:50%;border:0;
+#mute,#fs,#pause{position:absolute;right:1.5%;top:13%;width:2.6em;height:2.6em;border-radius:50%;border:0;
   background:rgba(10,12,40,.55);color:#fff;font-size:1em;padding:0;z-index:5}
-#fs{top:calc(13% + 3.1em);display:flex;align-items:center;justify-content:center}
+#fs{top:calc(13% + 6.2em);display:flex;align-items:center;justify-content:center}
+#pause{top:calc(13% + 3.1em);display:flex;align-items:center;justify-content:center}
 #fs.none{display:none}
 #overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   background:rgba(8,10,36,.72);z-index:4;font-size:10px}
@@ -73,6 +74,26 @@ canvas{display:block;width:100%;height:100%}
   #pad{left:1.5%;bottom:8%;width:150px;height:78px}
   #btns{right:1.5%;bottom:6%}
 }
+  #panel .stages{display:flex;gap:.45em;justify-content:center;margin:.25em 0 .05em}
+  #panel.ttl h1{font-size:2.5em;margin:0}#panel.ttl button.ch canvas{width:2.7em;height:2.7em}#panel.ttl .chars{margin:.15em 0 0}#panel.ttl .stages{max-width:33.5em;margin-left:auto;margin-right:auto}#panel.ttl .ao-links{margin-top:.5em}
+  #pause{visibility:hidden}#overlay.hide~#pause,#stage.play #pause{visibility:visible}
+  #panel button.st{flex:1 1 0;min-width:0;width:5.4em;margin:0;padding:.3em .1em .35em;font-size:1em;color:#fff;border:.18em solid rgba(255,255,255,.28);border-radius:.8em;box-shadow:none;display:flex;flex-direction:column;align-items:center;background:linear-gradient(#2a1f63,#5a2f7a)}
+  #panel button.st b{font-size:1.5em;line-height:1.15}
+  #panel button.st span{font-size:.8em;font-weight:700;white-space:nowrap;letter-spacing:-.03em}
+  #panel button.st.t-ark{background:linear-gradient(#16356e,#2f7fa0)}#panel button.st.t-sea{background:linear-gradient(#1b7f96,#0c2a5a)}#panel button.st.t-white{background:linear-gradient(#a9a5cc,#6d6a9c)}#panel button.st.t-tower{background:linear-gradient(#4a2566,#b0606a)}#panel button.st.t-king{background:linear-gradient(#1c0f3d,#5a1a50)}
+  #panel button.st.lock{filter:grayscale(.8) brightness(.6)}
+  #panel button.st.on{border-color:#b8f27a;box-shadow:0 0 .9em rgba(184,242,122,.65)}
+  #panel button.st:active{transform:none}
+  #panel button.st.no{animation:need .25s 2}
+  #panel .newst{color:#b8f27a;font-weight:800;animation:pop .6s}
+  @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}}
+  @media (orientation:landscape){#stage:not(.play)~#controls{visibility:hidden}}
+  #overlay.story{background:none;align-items:flex-end;cursor:pointer}
+  #panel.story{width:94%;max-width:none;box-sizing:border-box;margin-bottom:.4em;padding:.6em 1.2em .7em;border-radius:1.1em;background:rgba(8,10,36,.88);border:.15em solid rgba(255,255,255,.35);text-align:left}
+  #panel.story p{margin:0;font-size:1.55em;font-weight:700;line-height:1.55;min-height:3.1em}
+  #panel.story .btnrow{justify-content:flex-end;margin-top:.1em}
+  #panel.story #go{font-size:1.35em}#panel.story button.sub{font-size:1em}
+  #panel.story .ver{align-self:center;margin-right:auto;order:-1;font-size:1em}
   .namebox input.need{outline:3px solid #ff6b8b;animation:need .5s 2}
   @keyframes need{50%{transform:translateX(4px)}}
   .btnrow .ver{font-size:.7em;opacity:.75;align-self:flex-end;white-space:nowrap}
@@ -89,6 +110,7 @@ canvas{display:block;width:100%;height:100%}
   <div id="stage">
     <canvas id="cv"></canvas>
     <button id="mute" aria-label="音の入り切り">♪</button>
+    <button id="pause" aria-label="ひとやすみ"><svg viewBox="0 0 16 16" width="50%" height="50%" fill="currentColor"><path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg></button>
     <div id="sndmsg" aria-live="polite"></div>
     <button id="fs" aria-label="全画面の入り切り"><svg viewBox="0 0 16 16" width="55%" height="55%" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
     <div id="overlay"><div id="panel"></div></div>
@@ -98,7 +120,8 @@ canvas{display:block;width:100%;height:100%}
     <div id="btns"><div class="btn" id="bB">ダッシュ</div><div class="btn" id="bA">ジャンプ</div></div>
   </div>
 </div>
-<script src="ranking.js?v=7"></script>
-<script src="game.js?v=7"></script>
+<script src="ranking.js?v=8"></script>
+<script src="world.js?v=8"></script>
+<script src="game.js?v=8"></script>
 </body>
 </html>

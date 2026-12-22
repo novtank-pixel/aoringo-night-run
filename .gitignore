@@ -3,6 +3,7 @@
 !.gitignore
 !index.html
 !game.js
+!world.js
 !ranking.js
 !.nojekyll
 !ver.txt
