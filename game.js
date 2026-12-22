@@ -71,6 +71,96 @@ const sfx = {
 };
 $('mute').addEventListener('click', () => { muted = !muted; $('mute').textContent = muted ? '×' : '♪'; initAudio(); });
 
+// ---------- BGM（このゲーム用に作った曲。既存の曲は使っていない） ----------
+// 8分音符を1コマとして、16小節（128コマ）をくり返す。メロディ・ベース・分散和音・太鼓の4つを重ねる。
+const BPM = 148, E8 = 60 / BPM / 2, SONG_LEN = 128;
+const CHORD = {
+  F: { r: 41, a: [65, 69, 72] }, G: { r: 43, a: [67, 71, 74] }, Em: { r: 40, a: [64, 67, 71] },
+  Am: { r: 45, a: [69, 72, 76] }, C: { r: 36, a: [64, 67, 72] },
+};
+const SONG_CH = ['F', 'G', 'Em', 'Am', 'F', 'G', 'C', 'C', 'Am', 'F', 'C', 'G', 'Am', 'F', 'G', 'G'];
+// 1小節ごとに [音の高さ, 長さ(コマ)] を並べる。0 は休み
+const SONG_MEL = [
+  [[69, 1], [72, 1], [77, 2], [76, 1], [72, 1], [74, 2]],
+  [[74, 1], [71, 1], [79, 2], [77, 1], [74, 1], [76, 2]],
+  [[76, 1], [79, 1], [83, 2], [81, 1], [79, 1], [76, 2]],
+  [[76, 1], [72, 1], [69, 3], [0, 1], [69, 1], [72, 1]],
+  [[77, 2], [76, 1], [77, 1], [81, 2], [79, 1], [77, 1]],
+  [[79, 2], [77, 1], [79, 1], [83, 2], [81, 1], [79, 1]],
+  [[84, 3], [79, 1], [76, 2], [79, 2]],
+  [[84, 4], [0, 2], [79, 1], [81, 1]],
+  [[84, 1], [83, 1], [81, 2], [76, 2], [81, 1], [84, 1]],
+  [[81, 3], [77, 1], [72, 2], [77, 1], [81, 1]],
+  [[79, 1], [76, 1], [72, 2], [76, 1], [79, 1], [84, 2]],
+  [[83, 3], [79, 1], [74, 2], [79, 1], [83, 1]],
+  [[84, 1], [83, 1], [81, 2], [76, 2], [81, 1], [84, 1]],
+  [[86, 2], [84, 1], [81, 1], [77, 2], [81, 2]],
+  [[83, 1], [81, 1], [79, 1], [83, 1], [86, 2], [83, 2]],
+  [[79, 2], [81, 2], [83, 2], [86, 1], [0, 1]],
+];
+const MEL_AT = new Array(SONG_LEN).fill(null);
+SONG_MEL.forEach((bar, b) => { let p = b * 8; for (const [n, len] of bar) { if (n) MEL_AT[p] = [n, len]; p += len; } });
+const BASS_PAT = [0, 0, 12, 0, 0, 12, 7, 12];
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+function mNote(ctx, out, type, midi, t, dur, vol) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(hz(midi), t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.008);
+  g.gain.setValueAtTime(vol * 0.8, t + Math.max(0.02, dur - 0.04));
+  g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+}
+function mNoise(ctx, out, buf, t, dur, vol, freq) {
+  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = buf; f.type = 'highpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(f); f.connect(g); g.connect(out); src.start(t); src.stop(t + dur + 0.02);
+}
+function mKick(ctx, out, t) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.11);
+  g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.16);
+}
+function makeBand(ctx, dest) {   // 音の通り道（全体の音量・メロディ用のやわらかくする部品・太鼓用の雑音）
+  const main = ctx.createGain(); main.connect(dest);
+  const lead = ctx.createBiquadFilter(); lead.type = 'lowpass'; lead.frequency.value = 2600; lead.connect(main);
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.25), ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return { ctx, main, lead, buf };
+}
+function songStep(b, i, t) {
+  const bar = Math.floor(i / 8), k = i % 8, ch = CHORD[SONG_CH[bar]], second = bar >= 8;
+  const m = MEL_AT[i];
+  if (m) mNote(b.ctx, b.lead, 'square', m[0], t, m[1] * E8 * 0.94, 0.05);
+  mNote(b.ctx, b.main, 'triangle', ch.r + BASS_PAT[k], t, E8 * 0.9, 0.11);
+  for (let h = 0; h < 2; h++) {   // 16分音符の分散和音
+    const n = ch.a[[0, 1, 2, 1][(k * 2 + h) % 4]] + (second ? 12 : 0);
+    mNote(b.ctx, b.main, 'triangle', n, t + h * E8 / 2, E8 * 0.45, 0.022);
+  }
+  if (k === 0 || k === 4 || (k === 5 && second)) mKick(b.ctx, b.main, t);
+  if (k === 2 || k === 6) { mNoise(b.ctx, b.main, b.buf, t, 0.11, 0.075, 1400); mNote(b.ctx, b.main, 'triangle', 55, t, 0.06, 0.05); }
+  mNoise(b.ctx, b.main, b.buf, t, 0.03, k % 2 ? 0.03 : 0.018, 7000);
+  if (i === SONG_LEN - 1) for (let h = 0; h < 2; h++) mNoise(b.ctx, b.main, b.buf, t + h * E8 / 2, 0.08, 0.06, 1400);   // くり返しの前の合図
+}
+let band = null, mStep = 0, mNext = 0, mTimer = null;
+function musicTick() {
+  if (!ac || !band) return;
+  try {
+    if (document.hidden) { mNext = 0; return; }        // 画面を閉じている間は鳴らさない
+    if (ac.state !== 'running') return;
+    const now = ac.currentTime;
+    if (mNext < now) mNext = now + 0.06;
+    while (mNext < now + 0.3) { songStep(band, mStep, mNext); mStep = (mStep + 1) % SONG_LEN; mNext += E8; }
+    band.main.gain.setTargetAtTime(muted ? 0 : (state === 'play' ? 0.9 : 0.4), now, 0.15);   // メニューでは小さく
+  } catch (e) { /* 曲が鳴らせなくても遊べる */ }
+}
+function startMusic() {
+  if (!ac || mTimer) return;
+  try { band = makeBand(ac, ac.destination); band.main.gain.value = muted ? 0 : 0.9; mTimer = setInterval(musicTick, 60); } catch (e) { band = null; }
+}
+
 // ---------- 全画面 ----------
 {
   const fsBtn = $('fs'), root = document.documentElement;
@@ -311,7 +401,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 4;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 5;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
@@ -915,7 +1005,7 @@ function start() {
     const inp = $('pname');
     if (inp) { inp.classList.add('need'); inp.focus(); return; }
   }
-  initAudio(); reset(); state = 'play'; overlay.classList.add('hide');
+  initAudio(); startMusic(); reset(); state = 'play'; overlay.classList.add('hide');
 }
 
 // ---------- まわす ----------
@@ -950,5 +1040,14 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__game = {
   tile: (tx, ty) => tileAt(tx, ty),
   get ents() { return ents; },
   set(k, v) { kb[k] = v; if (k === 'jump' && v) jumpQueued = true; },
+  get music() { return { running: !!mTimer, step: mStep, ctx: ac && ac.state, gain: band && band.main.gain.value }; },
+  async renderSong() {
+    const sr = 44100, oc = new OfflineAudioContext(1, Math.ceil(sr * (SONG_LEN * E8 + 0.5)), sr), b = makeBand(oc, oc.destination);
+    b.main.gain.value = 0.9;
+    for (let i = 0; i < SONG_LEN; i++) songStep(b, i, 0.05 + i * E8);
+    const d = (await oc.startRendering()).getChannelData(0);
+    let peak = 0, sum = 0; for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; sum += a * a; }
+    return { seconds: +(d.length / sr).toFixed(1), peak: +peak.toFixed(3), rms: +Math.sqrt(sum / d.length).toFixed(3), data: d };
+  },
 };
 })();
