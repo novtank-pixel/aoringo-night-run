@@ -311,7 +311,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 3;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 4;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
@@ -340,6 +340,20 @@ async function netPost(rec) {
   throw new Error('not saved');
 }
 let netBusy = false, netAgain = false, refreshAt = 0;
+async function checkUpdate() {   // 新しい版が置かれていたら、遊んでいない時に自動で読み込み直す（同じ版には1回だけ）
+  try {
+    if (document.hidden || state === 'play') return;
+    const r = await withTimeout(fetch('ver.txt?t=' + Date.now()), 10000);
+    if (!r.ok) return;
+    const v = parseInt(await r.text(), 10);
+    if (!(v > VER) || sessionStorage.getItem('aoringo_upd') === String(v)) return;
+    if (document.hidden || state === 'play') return;
+    const a = document.activeElement;
+    if (a && a.tagName === 'INPUT') return;   // 名前を打っている最中は待つ
+    sessionStorage.setItem('aoringo_upd', String(v));
+    location.replace(location.pathname + '?v=' + v);
+  } catch (e) { /* 確かめられない時は何もしない */ }
+}
 async function netSync() {   // 送れていない点を送り直してから、家族の順位を読み直す。失敗しても次の機会にまたやる
   if (netBusy) { netAgain = true; return; }
   netBusy = true; refreshAt = Date.now();
@@ -386,6 +400,7 @@ async function dbSubmit(rec) {
         if (pendingRec) { unsentPut(pendingRec); pendingRec = null; }
         netSync();
         setInterval(() => { if (!document.hidden && state !== 'play') netSync(); }, 20000);
+        if (NET_API) { checkUpdate(); setInterval(checkUpdate, 60000); }
         document.addEventListener('visibilitychange', () => { if (!document.hidden) netSync(); });
         addEventListener('online', () => netSync());
       } else onRankUpdate();
@@ -841,7 +856,7 @@ function setPanel(nodes, label) {
   rk.type = 'button';
   rk.addEventListener('click', showRank);
   const row = el('div', null, 'btnrow');
-  row.append(rk, go);
+  row.append(rk, go, el('span', 'ver.' + VER, 'ver'));   // 版の番号（読み込み直せたかの目印）
   panel.replaceChildren(...nodes, row);
   overlay.classList.remove('hide');
 }
@@ -872,7 +887,7 @@ function showTitle() {
   setPanel([
     el('h1', 'あおりんごナイトラン'),
     el('p', '敵は上から踏む。続けて踏むと点が倍々。金のりんごは3つ。', 'small'),
-    row, top, el('span', 'ver.' + VER, 'ver'),
+    row, top,
   ], 'スタート');
   if (db || homeApi) dbRefreshSoon();
 }
