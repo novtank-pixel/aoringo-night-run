@@ -297,7 +297,18 @@ let playerName = '';
 try { playerName = (localStorage.getItem(NAME_KEY) || '').slice(0, 8); } catch (e) { playerName = ''; }
 const myName = () => playerName || 'ななし';
 let db = null, dbState = 'wait', dbWritable = true, topCache = null, pendingRec = null, panelMode = 'title', panelBack = null;
-let homeApi = false;   // 家のWi-Fi用の置き場から開いた時は、そこの保存係を使う
+let homeApi = false;   // 保存係（Google側、または手元の確認用）を使う時 true
+const UNSENT_KEY = 'aoringo_unsent_v1';   // まだ送れていない点の控え（電波が悪い時のため）
+function unsent() {
+  try { const a = JSON.parse(localStorage.getItem(UNSENT_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function unsentSave(a) { try { localStorage.setItem(UNSENT_KEY, JSON.stringify(a.slice(0, 20))); } catch (e) { /* 保存できなくても遊べる */ } }
+function unsentPut(rec) {
+  const a = unsent(), i = a.findIndex(r => r.name === rec.name);
+  if (i < 0) a.push(rec); else if (rec.score > (a[i].score || 0)) a[i] = rec;
+  unsentSave(a);
+}
+function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
 async function homeGet() {
@@ -318,23 +329,36 @@ function localSave(rec) {
   a.sort((x, y) => y.score - x.score);
   try { localStorage.setItem(RANK_KEY, JSON.stringify(a.slice(0, 30))); } catch (e) { /* 保存できなくても遊べる */ }
 }
+async function netPost(rec) {
+  const r = await withTimeout(fetch(NET_API || 'api/score', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(rec) }), 20000);
+  const j = await r.json();
+  if (j && Array.isArray(j.scores)) { topCache = j.scores.filter(d => d && typeof d.name === 'string'); return; }
+  if (j && j.why === 'score') return;   // 保存係が受け付けない点は、送り直しても同じなので控えから外す
+  throw new Error('not saved');
+}
+let netBusy = false, netAgain = false, refreshAt = 0;
+async function netSync() {   // 送れていない点を送り直してから、家族の順位を読み直す。失敗しても次の機会にまたやる
+  if (netBusy) { netAgain = true; return; }
+  netBusy = true; refreshAt = Date.now();
+  try {
+    for (const rec of unsent()) { await netPost(rec); unsentDrop(rec); }
+    topCache = await homeGet(); dbState = 'on';
+  } catch (e) { if (dbState !== 'on') dbState = 'retry'; }
+  netBusy = false; onRankUpdate();
+  if (netAgain) { netAgain = false; netSync(); }
+}
 async function dbRefresh() {
   try {
-    if (homeApi) { topCache = await homeGet(); onRankUpdate(); return; }
+    if (homeApi) { await netSync(); return; }
     const q = await withTimeout(db.collection('scores').orderBy('score', 'desc').limit(8).get(), 10000);
     topCache = q.docs.map(d => d.data()).filter(d => d && typeof d.name === 'string');
     onRankUpdate();
   } catch (e) { /* 読めない時は前の表示のまま */ }
 }
 async function dbSubmit(rec) {
-  if (!db && !homeApi) { if (dbState === 'wait' && (!pendingRec || rec.score > pendingRec.score)) pendingRec = rec; return; }
+  if (homeApi) { unsentPut(rec); netSync(); return; }   // 先に控えてから送る（送れなくても後で送り直せる）
+  if (!db) { if (dbState === 'wait' && (!pendingRec || rec.score > pendingRec.score)) pendingRec = rec; return; }
   try {
-    if (homeApi) {
-      const r = await withTimeout(fetch(NET_API || 'api/score', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(rec) }), 20000);
-      const j = await r.json();
-      if (j && Array.isArray(j.scores)) { topCache = j.scores.filter(d => d && typeof d.name === 'string'); onRankUpdate(); }
-      return;
-    }
     const ref = db.doc('scores/' + nameId(rec.name));
     let snap = await withTimeout(ref.get(), 10000);
     if (!snap.exists && snap.metadata && snap.metadata.fromCache) {   // まだ確かめられていない時は少し待って読み直す
@@ -352,10 +376,16 @@ async function dbSubmit(rec) {
 (async () => {
   try {
     const c = window.claude;
-    if (!c || typeof c.use !== 'function') {   // Claudeのページではない時：家の置き場の保存係があれば使う
-      try { topCache = await homeGet(); homeApi = true; dbState = 'on'; } catch (e) { dbState = 'off'; }
-      onRankUpdate();
-      if (homeApi && pendingRec) { const r = pendingRec; pendingRec = null; dbSubmit(r); }
+    if (!c || typeof c.use !== 'function') {   // Claudeのページではない時
+      if (NET_API) homeApi = true;             // 公開ページ：Google側の保存係を使う（最初につながらなくても、あきらめない）
+      else { try { topCache = await homeGet(); homeApi = true; dbState = 'on'; } catch (e) { dbState = 'off'; } }   // 手元：保存係があれば使う
+      if (homeApi) {
+        if (pendingRec) { unsentPut(pendingRec); pendingRec = null; }
+        netSync();
+        setInterval(() => { if (!document.hidden && state !== 'play') netSync(); }, 20000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) netSync(); });
+        addEventListener('online', () => netSync());
+      } else onRankUpdate();
       return;
     }
     const d = await c.use('db');
@@ -367,7 +397,11 @@ async function dbSubmit(rec) {
 })();
 const rankList = () => (dbState === 'on' && topCache ? topCache : localRank());
 function rankLabel() {
-  if (dbState === 'on') return dbWritable ? '家族みんなの順位' : '家族みんなの順位（このスマホからは記録できない設定です）';
+  if (dbState === 'on') {
+    if (!dbWritable) return '家族みんなの順位（このスマホからは記録できない設定です）';
+    return homeApi && unsent().length ? '家族みんなの順位（まだ送れていない点があります。自動で送り直します）' : '家族みんなの順位';
+  }
+  if (dbState === 'retry') return 'このスマホの順位（家族の順位につながりません。自動でつなぎ直します）';
   return dbState === 'wait' ? 'このスマホの順位（家族の順位を読み込み中）' : 'このスマホだけの順位';
 }
 function topLineText() {
@@ -404,7 +438,6 @@ function showRank() {
   overlay.classList.remove('hide');
   if (db || homeApi) dbRefreshSoon();
 }
-let refreshAt = 0;
 function dbRefreshSoon() {   // 開くたびに読み直す（短い間に何度も読まない）
   const now = Date.now();
   if (now - refreshAt < 5000) return;
@@ -817,10 +850,11 @@ function charRow() {
 function nameBox() {
   const box = el('label', 'なまえ', 'namebox');
   const inp = document.createElement('input');
-  inp.id = 'pname'; inp.type = 'text'; inp.maxLength = 8; inp.autocomplete = 'off'; inp.placeholder = 'ななし';
+  inp.id = 'pname'; inp.type = 'text'; inp.maxLength = 8; inp.autocomplete = 'off'; inp.placeholder = 'いれてね';
   inp.value = playerName;
   inp.addEventListener('input', () => {
     playerName = inp.value.trim().slice(0, 8);
+    if (playerName) inp.classList.remove('need');
     try { localStorage.setItem(NAME_KEY, playerName); } catch (e) { /* 保存できなくても使える */ }
   });
   box.append(inp);
@@ -859,6 +893,10 @@ function showResult() {
   setPanel(nodes, 'もう一回');
 }
 function start() {
+  if (homeApi && !playerName) {   // 順位表で見分けがつくように、名前を入れてもらう
+    const inp = $('pname');
+    if (inp) { inp.classList.add('need'); inp.focus(); return; }
+  }
   initAudio(); reset(); state = 'play'; overlay.classList.add('hide');
 }
 
