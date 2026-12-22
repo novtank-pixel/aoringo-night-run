@@ -51,13 +51,6 @@ canvas{display:block;width:100%;height:100%}
 #panel button.sub{font-size:1.25em;color:#fff;background:rgba(255,255,255,.12);border:.14em solid rgba(255,255,255,.4);
   box-shadow:none;padding:.5em 1.1em}
 #panel button.sub:active{transform:none;box-shadow:none}
-#panel .rank{margin:.3em auto .4em;width:24em;max-width:100%}
-#panel .rrow{display:flex;align-items:center;gap:.6em;font-size:1.25em;line-height:1.4;padding:0 .6em;border-radius:.5em;text-align:left}
-#panel .rrow.me{background:rgba(170,235,100,.25)}
-#panel .rrow b{width:1.4em;text-align:right;color:#ffe27a}
-#panel .rrow i{width:.8em;height:.8em;border-radius:50%;flex:none}
-#panel .rrow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#panel .rrow em{font-style:normal;font-weight:800}
 #panel button{font:inherit;font-size:1.7em;font-weight:800;color:#12301a;background:#b8f27a;
   border:0;border-radius:999px;padding:.45em 1.6em;box-shadow:0 .2em 0 #4c9a3c}
 #panel button:active{transform:translateY(.12em);box-shadow:0 .08em 0 #4c9a3c}
@@ -83,6 +76,10 @@ canvas{display:block;width:100%;height:100%}
   .namebox input.need{outline:3px solid #ff6b8b;animation:need .5s 2}
   @keyframes need{50%{transform:translateX(4px)}}
   .btnrow .ver{font-size:.7em;opacity:.75;align-self:flex-end;white-space:nowrap}
+  #panel .ao-links{margin-top:.8em;gap:.8em;flex-wrap:nowrap}
+  #panel .ao-links a{font-size:1.15em;padding:.4em 1em}
+  @media (orientation:landscape){#panel.res .ao-links{margin-top:.5em}#panel.res button.ch canvas{width:2em;height:2em}#panel.res .chars{margin:.2em 0 0}}
+  @media (orientation:portrait){#panel .ao-links{position:fixed;left:0;right:0;bottom:calc(6vh + env(safe-area-inset-bottom));margin:0;gap:12px}#panel .ao-links a{font-size:15px;padding:11px 18px}}
   #sndmsg{position:absolute;right:calc(1.5% + 3.1em);top:13%;height:2.6em;display:flex;align-items:center;padding:0 .9em;border-radius:1.3em;background:rgba(10,14,40,.85);color:#fff;font-weight:700;font-size:.9em;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s;z-index:6}
   #sndmsg.on{opacity:1}
 </style>
@@ -101,6 +98,7 @@ canvas{display:block;width:100%;height:100%}
     <div id="btns"><div class="btn" id="bB">ダッシュ</div><div class="btn" id="bA">ジャンプ</div></div>
   </div>
 </div>
-<script src="game.js?v=6"></script>
+<script src="ranking.js?v=7"></script>
+<script src="game.js?v=7"></script>
 </body>
 </html>

@@ -403,9 +403,12 @@ function endGame(win) {
 // 家族みんなの順位はページの共有の保存場所に置く。使えない時は、このスマホの中だけの順位にする。
 const NAME_KEY = 'aoringo_name_v1', RANK_KEY = 'aoringo_rank_v1';
 let playerName = '';
-try { playerName = (localStorage.getItem(NAME_KEY) || '').slice(0, 8); } catch (e) { playerName = ''; }
+try {
+  playerName = (localStorage.getItem(NAME_KEY) || '').slice(0, 8);
+  for (const k of ['hitofude_save_v1', 'tewake_save_v1']) if (!playerName) playerName = String((JSON.parse(localStorage.getItem(k) || '{}') || {}).cur || '').trim().slice(0, 8);   // 姉妹作で使っている名前があれば、入れておく
+} catch (e) { /* なければ空のまま */ }
 const myName = () => playerName || 'ななし';
-let db = null, dbState = 'wait', dbWritable = true, topCache = null, pendingRec = null, panelMode = 'title', panelBack = null;
+let db = null, dbState = 'wait', topCache = null, pendingRec = null;
 let homeApi = false;   // 保存係（Google側、または手元の確認用）を使う時 true
 const UNSENT_KEY = 'aoringo_unsent_v1';   // まだ送れていない点の控え（電波が悪い時のため）
 function unsent() {
@@ -420,7 +423,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 6;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 7;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
@@ -451,12 +454,12 @@ async function netPost(rec) {
 let netBusy = false, netAgain = false, refreshAt = 0;
 async function checkUpdate() {   // 新しい版が置かれていたら、遊んでいない時に自動で読み込み直す（同じ版には1回だけ）
   try {
-    if (document.hidden || state === 'play') return;
+    if (document.hidden || state === 'play' || AORINGO.isOpen()) return;
     const r = await withTimeout(fetch('ver.txt?t=' + Date.now()), 10000);
     if (!r.ok) return;
     const v = parseInt(await r.text(), 10);
     if (!(v > VER) || sessionStorage.getItem('aoringo_upd') === String(v)) return;
-    if (document.hidden || state === 'play') return;
+    if (document.hidden || state === 'play' || AORINGO.isOpen()) return;
     const a = document.activeElement;
     if (a && a.tagName === 'INPUT') return;   // 名前を打っている最中は待つ
     sessionStorage.setItem('aoringo_upd', String(v));
@@ -495,9 +498,7 @@ async function dbSubmit(rec) {
     const cur = snap.exists ? snap.data() : null;
     if (!cur || rec.score > (Number(cur.score) || 0)) await withTimeout(ref.set(rec), 10000);
     await dbRefresh();
-  } catch (e) {
-    if (e && (e.code === 'invalid_argument' || e.code === 'revoked' || e.code === 'not_granted')) { dbWritable = false; onRankUpdate(); }
-  }
+  } catch (e) { /* 書けない時は、このスマホの記録だけにする */ }
 }
 (async () => {
   try {
@@ -523,14 +524,6 @@ async function dbSubmit(rec) {
   } catch (e) { dbState = 'off'; onRankUpdate(); }
 })();
 const rankList = () => (dbState === 'on' && topCache ? topCache : localRank());
-function rankLabel() {
-  if (dbState === 'on') {
-    if (!dbWritable) return '家族みんなの順位（このスマホからは記録できない設定です）';
-    return homeApi && unsent().length ? '家族みんなの順位（まだ送れていない点があります。自動で送り直します）' : '家族みんなの順位';
-  }
-  if (dbState === 'retry') return 'このスマホの順位（家族の順位につながりません。自動でつなぎ直します）';
-  return dbState === 'wait' ? 'このスマホの順位（家族の順位を読み込み中）' : 'このスマホだけの順位';
-}
 function topLineText() {
   const l = rankList();
   if (!l.length) return '';
@@ -544,27 +537,8 @@ function onRankUpdate() {
   const t = $('topline'), r = $('rankline');
   if (t) t.textContent = topLineText();
   if (r) r.textContent = rankLineText();
-  if (panelMode === 'rank') showRank();
 }
-function showRank() {
-  panelMode = 'rank';
-  const nodes = [el('h2', 'ランキング'), el('p', rankLabel(), 'small tight')];
-  const box = el('div', null, 'rank'), list = rankList().slice(0, 8);
-  if (!list.length) box.append(el('p', 'まだ記録がありません', 'small'));
-  list.forEach((r, i) => {
-    const row = el('div', null, 'rrow' + (r.name === myName() ? ' me' : ''));
-    const dot = el('i');
-    dot.style.background = (CHARS.find(c => c.id === r.char) || CHARS[0]).apple;
-    row.append(el('b', String(i + 1)), dot, el('span', String(r.name).slice(0, 8)), el('em', Number(r.score || 0).toLocaleString('ja-JP')));
-    box.append(row);
-  });
-  const back = el('button', 'もどる');
-  back.id = 'back';
-  back.addEventListener('click', () => { if (panelBack) panelBack(); });
-  panel.replaceChildren(...nodes, box, back);
-  overlay.classList.remove('hide');
-  if (db || homeApi) dbRefreshSoon();
-}
+function showRank() { if (homeApi) netSync(); AORINGO.open('run', myName()); }   // 3つのゲーム共通の画面（ranking.js）
 function dbRefreshSoon() {   // 開くたびに読み直す（短い間に何度も読まない）
   const now = Date.now();
   if (now - refreshAt < 5000) return;
@@ -988,7 +962,6 @@ function nameBox() {
   return box;
 }
 function showTitle() {
-  panelMode = 'title'; panelBack = showTitle;
   const row = el('div', null, 'row2');
   row.append(charRow(), nameBox());
   const top = el('p', topLineText(), 'small tight');
@@ -998,10 +971,11 @@ function showTitle() {
     el('p', '敵は上から踏む。続けて踏むと点が倍々。金のりんごは3つ。', 'small'),
     row, top,
   ], 'スタート');
+  panel.classList.remove('res'); panel.append(AORINGO.links('run'));
   if (db || homeApi) dbRefreshSoon();
 }
 function showResult() {
-  shown = true; panelMode = 'result'; panelBack = showResult;
+  shown = true;
   const r = result, f = v => v.toLocaleString('ja-JP');
   const t = Math.floor(time), ts = Math.floor(t / 60) + '分' + String(t % 60).padStart(2, '0') + '秒';
   const big = el('p', f(score) + ' 点', 'big');
@@ -1018,6 +992,7 @@ function showResult() {
   row.append(charRow(), nameBox());   // 次の人に交代する時に、ここで名前を変えられる
   nodes.push(rl, row);
   setPanel(nodes, 'もう一回');
+  panel.classList.add('res'); panel.append(AORINGO.links('run'));
 }
 function start() {
   if (homeApi && !playerName) {   // 順位表で見分けがつくように、名前を入れてもらう
@@ -1047,7 +1022,7 @@ try {
     if (!d) return;
     if (typeof d.name === 'string' && !playerName) playerName = d.name.slice(0, 8);
     if (d.char >= 0 && d.char < CHARS.length) charIdx = d.char;
-    if (state === 'title' && panelMode === 'title') showTitle();
+    if (state === 'title') showTitle();
   });
 } catch (e) { /* なくても動く */ }
 
