@@ -285,7 +285,7 @@ function endGame(win) {
   if (score > prev) saveBest(score);
   result = { win, base, timeBonus, heartBonus, allBonus, best: Math.max(prev, score), isNew: score > prev && score > 0 };
   if (score > 0) {
-    const rec = { name: myName(), score, char: CHARS[charIdx].id, golds, apples, time: Math.floor(time), at: new Date().toISOString() };
+    const rec = { name: myName(), score, char: CHARS[charIdx].id, golds, apples, time: Math.floor(time), at: new Date().toISOString(), dev: DEV, v: VER };
     localSave(rec); dbSubmit(rec);
   }
 }
@@ -311,8 +311,11 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
+const VER = 3;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
-  const r = await withTimeout(fetch(NET_API || 'api/scores', { cache: 'no-store' }), 20000);
+  // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
+  const r = await withTimeout(fetch((NET_API || 'api/scores') + '?t=' + Date.now()), 20000);
   if (!r.ok) throw new Error('no api');
   const j = await r.json();
   if (!j || !Array.isArray(j.scores)) throw new Error('bad answer');
@@ -869,7 +872,7 @@ function showTitle() {
   setPanel([
     el('h1', 'あおりんごナイトラン'),
     el('p', '敵は上から踏む。続けて踏むと点が倍々。金のりんごは3つ。', 'small'),
-    row, top,
+    row, top, el('span', 'ver.' + VER, 'ver'),
   ], 'スタート');
   if (db || homeApi) dbRefreshSoon();
 }
