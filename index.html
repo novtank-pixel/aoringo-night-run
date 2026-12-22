@@ -83,6 +83,8 @@ canvas{display:block;width:100%;height:100%}
   .namebox input.need{outline:3px solid #ff6b8b;animation:need .5s 2}
   @keyframes need{50%{transform:translateX(4px)}}
   .btnrow .ver{font-size:.7em;opacity:.75;align-self:flex-end;white-space:nowrap}
+  #sndmsg{position:absolute;right:calc(1.5% + 3.1em);top:13%;height:2.6em;display:flex;align-items:center;padding:0 .9em;border-radius:1.3em;background:rgba(10,14,40,.85);color:#fff;font-weight:700;font-size:.9em;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s;z-index:6}
+  #sndmsg.on{opacity:1}
 </style>
 </head>
 <body>
@@ -90,6 +92,7 @@ canvas{display:block;width:100%;height:100%}
   <div id="stage">
     <canvas id="cv"></canvas>
     <button id="mute" aria-label="音の入り切り">♪</button>
+    <div id="sndmsg" aria-live="polite"></div>
     <button id="fs" aria-label="全画面の入り切り"><svg viewBox="0 0 16 16" width="55%" height="55%" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
     <div id="overlay"><div id="panel"></div></div>
   </div>
@@ -98,6 +101,6 @@ canvas{display:block;width:100%;height:100%}
     <div id="btns"><div class="btn" id="bB">ダッシュ</div><div class="btn" id="bA">ジャンプ</div></div>
   </div>
 </div>
-<script src="game.js?v=5"></script>
+<script src="game.js?v=6"></script>
 </body>
 </html>

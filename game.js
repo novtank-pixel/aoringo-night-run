@@ -37,15 +37,19 @@ addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 200));
 
 // ---------- 音 ----------
-let ac = null, muted = false;
+// 音の段階：0＝BGMと効果音 / 1＝効果音だけ（自分の好きな音楽を流しながら遊ぶ時） / 2＝音なし
+const SOUND_KEY = 'aoringo_sound_v1', SOUND_ICON = ['♪', '🔔', '×'], SOUND_TEXT = ['BGMと効果音', '効果音だけ', '音なし'];
+let ac = null, soundMode = 0;
+try { const m = Number(localStorage.getItem(SOUND_KEY)); if (m === 1 || m === 2) soundMode = m; } catch (e) { soundMode = 0; }
 function initAudio() {
   try {
+    if (soundMode === 2) { if (ac && ac.state === 'running') ac.suspend(); return; }   // 音なしの時は音の機能ごと休ませる（ほかのアプリの音楽をじゃましない）
     if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
     if (ac.state === 'suspended') ac.resume();
   } catch (e) { ac = null; }
 }
 function beep(f0, f1, dur, type = 'square', vol = 0.07, delay = 0) {
-  if (!ac || muted) return;
+  if (!ac || soundMode === 2) return;
   try {
     const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
     o.type = type;
@@ -69,7 +73,22 @@ const sfx = {
   goal: () => [523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, f, 0.16, 'triangle', 0.1, i * 0.11)),
   over: () => [392, 330, 262].forEach((f, i) => beep(f, f, 0.25, 'triangle', 0.09, i * 0.2)),
 };
-$('mute').addEventListener('click', () => { muted = !muted; $('mute').textContent = muted ? '×' : '♪'; initAudio(); });
+let sndMsgTimer = 0;
+function showSoundMode(say) {
+  const b = $('mute');
+  b.textContent = SOUND_ICON[soundMode];
+  b.setAttribute('aria-label', '音：' + SOUND_TEXT[soundMode] + '（押すと切り替え）');
+  if (!say) return;
+  const m = $('sndmsg');
+  if (m) { m.textContent = SOUND_TEXT[soundMode]; m.classList.add('on'); clearTimeout(sndMsgTimer); sndMsgTimer = setTimeout(() => m.classList.remove('on'), 1600); }
+}
+$('mute').addEventListener('click', () => {
+  soundMode = (soundMode + 1) % 3;
+  try { localStorage.setItem(SOUND_KEY, String(soundMode)); } catch (e) { /* 保存できなくても使える */ }
+  showSoundMode(true); initAudio();
+  if (soundMode !== 2 && state !== 'title') startMusic();
+});
+showSoundMode(false);
 
 // ---------- BGM（このゲーム用に作った曲。既存の曲は使っていない） ----------
 // 8分音符を1コマとして、16小節（128コマ）をくり返す。メロディ・ベース・分散和音・太鼓の4つを重ねる。
@@ -148,17 +167,17 @@ let band = null, mStep = 0, mNext = 0, mTimer = null;
 function musicTick() {
   if (!ac || !band) return;
   try {
-    if (document.hidden) { mNext = 0; return; }        // 画面を閉じている間は鳴らさない
+    if (document.hidden || soundMode !== 0) { mNext = 0; band.main.gain.setTargetAtTime(0, ac.currentTime, 0.05); return; }   // 画面を閉じている間と、BGMなしの時は鳴らさない
     if (ac.state !== 'running') return;
     const now = ac.currentTime;
     if (mNext < now) mNext = now + 0.06;
     while (mNext < now + 0.3) { songStep(band, mStep, mNext); mStep = (mStep + 1) % SONG_LEN; mNext += E8; }
-    band.main.gain.setTargetAtTime(muted ? 0 : (state === 'play' ? 0.9 : 0.4), now, 0.15);   // メニューでは小さく
+    band.main.gain.setTargetAtTime(state === 'play' ? 0.9 : 0.4, now, 0.15);   // メニューでは小さく
   } catch (e) { /* 曲が鳴らせなくても遊べる */ }
 }
 function startMusic() {
   if (!ac || mTimer) return;
-  try { band = makeBand(ac, ac.destination); band.main.gain.value = muted ? 0 : 0.9; mTimer = setInterval(musicTick, 60); } catch (e) { band = null; }
+  try { band = makeBand(ac, ac.destination); band.main.gain.value = soundMode ? 0 : 0.9; mTimer = setInterval(musicTick, 60); } catch (e) { band = null; }
 }
 
 // ---------- 全画面 ----------
@@ -401,7 +420,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 5;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 6;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
