@@ -102,12 +102,15 @@ function showSoundMode(say) {
   const m = $('sndmsg');
   if (m) { m.textContent = SOUND_TEXT[soundMode]; m.classList.add('on'); clearTimeout(sndMsgTimer); sndMsgTimer = setTimeout(() => m.classList.remove('on'), 1600); }
 }
-$('mute').addEventListener('click', () => {
-  soundMode = (soundMode + 1) % 3;
+$('mute').addEventListener('click', () => setSound((soundMode + 1) % 3));
+function bgmLabel() { const b = $('bgm'); if (!b) return; const on = soundMode === 0; b.textContent = '♪ BGM ' + (on ? 'オン' : 'オフ'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+function setSound(m) {
+  soundMode = m;
   try { localStorage.setItem(SOUND_KEY, String(soundMode)); } catch (e) { /* 保存できなくても使える */ }
-  showSoundMode(true); initAudio();
-  if (soundMode !== 2 && state !== 'title') startMusic();
-});
+  showSoundMode(true); bgmLabel(); initAudio();
+  if (soundMode !== 2) startMusic();
+}
+for (const t of ['pointerup', 'click', 'keydown']) document.addEventListener(t, () => { if (soundMode !== 2 && (!ac || ac.state !== 'running' || !mTimer)) { initAudio(); startMusic(); } });   // スマホは、一度さわるまで音を出せない決まり
 showSoundMode(false);
 
 // ---------- BGM（このゲーム用に作った曲。既存の曲は使っていない） ----------
@@ -449,7 +452,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 8;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 9;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
@@ -1099,6 +1102,7 @@ function showTitle() {
   top.id = 'topline'; info.id = 'stinfo';
   setPanel([el('h1', 'あおりんごナイトラン'), stageRow(), info, row, top], 'スタート', () => start(), [subBtn('ランキング', showRank), subBtn('おはなし', () => { initAudio(); startMusic(); showStory(sel, () => (sel === 5 && sv.end ? showStory(6, showTitle) : showTitle())); })]);
   panel.classList.add('ttl'); panel.append(AORINGO.links('run')); stageInfo();
+  const bg = subBtn('', () => setSound(soundMode === 0 ? 1 : 0)); bg.id = 'bgm'; panel.querySelector('button.sub').before(bg); bgmLabel();   // スタート前にBGMを入り切りする
   if (db || homeApi) dbRefreshSoon();
 }
 function showResult() {
@@ -1133,7 +1137,7 @@ function play(n) { initAudio(); startMusic(); go2(n); }
 function go2(n, from, time) { begin(n, from, time); state = 'play'; panel.className = ''; overlay.className = 'hide'; stage.classList.add('play'); }
 function pause() {
   if (state !== 'play' || S.state !== 'play' || S.dead >= 0) return; state = 'pause';
-  setPanel([el('h2', 'ひとやすみ'), el('p', 'ステージ' + (S.n + 1) + '「' + WORLD.STAGES[S.n].name + '」', 'small tight')], 'つづける', () => { state = 'play'; overlay.className = 'hide'; jumpQueued = false; }, [subBtn('ステージえらび', () => { sel = S.n; showTitle(); }), subBtn('最初から', () => play(S.n))]);
+  setPanel([el('h2', 'ひとやすみ'), el('p', 'ステージ' + (S.n + 1) + '「' + WORLD.STAGES[S.n].name + '」', 'small tight')], 'つづける', () => { state = 'play'; overlay.className = 'hide'; jumpQueued = false; }, [subBtn('やめてタイトルへ', () => { sel = S.n; showTitle(); }), subBtn('最初から', () => play(S.n))]);
 }
 $('pause').addEventListener('click', () => { initAudio(); pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
