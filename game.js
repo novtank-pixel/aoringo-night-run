@@ -452,7 +452,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 9;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 10;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
@@ -590,7 +590,7 @@ function rr(x, y, w, hh, r) {
   ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fill();
 }
 function txt(s, x, y, size = 10, align = 'left', col = '#fff') {
-  ctx.font = `700 ${size}px "Hiragino Sans","Noto Sans JP",system-ui,sans-serif`;
+  ctx.font = `700 ${size}px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif`;
   ctx.textAlign = align; ctx.lineJoin = 'round'; ctx.lineWidth = size > 14 ? 5 : 2.5; ctx.strokeStyle = 'rgba(10,12,40,.9)';
   ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y);
 }
@@ -677,7 +677,7 @@ const BG = {
     const u = o.up === undefined ? 0.4 : o.up; sky(u > 0.6 ? '#0d1140' : '#1c1440', u > 0.6 ? '#3b2f86' : '#4a2566', u > 0.6 ? '#e08a8f' : '#7a3a5c'); starry(cam, 0.4 + u * 0.6); if (u > 0.55) moon(300, 40 + (1 - u) * 60, 20);
     const sc = o.cy || 0; ctx.fillStyle = 'rgba(20,14,60,.55)'; ctx.fillRect(40, 0, 320, VH);
     for (let r = -1; r < 6; r++) { const y = r * 56 + (-(sc * 0.5) % 56 + 56) % 56; ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(40, y, 320, 2); for (let k = 0; k < 3; k++) { const x = 90 + k * 100 + (Math.floor((sc * 0.5) / 56) + r) % 2 * 30; ctx.fillStyle = 'rgba(255,214,140,.22)'; ctx.fillRect(x, y + 18, 14, 24); ctx.beginPath(); ctx.arc(x + 7, y + 18, 7, Math.PI, 0); ctx.fill(); } }
-    ctx.textAlign = 'center'; ctx.font = '700 15px "Hiragino Mincho ProN","Noto Serif JP",serif'; const W = 'あいうえおかきくけこさしすせそたちつてとなにぬねの';   // のぼっていく言葉
+    ctx.textAlign = 'center'; ctx.font = '700 15px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; const W = 'あいうえおかきくけこさしすせそたちつてとなにぬねの';   // のぼっていく言葉
     for (let i = 0; i < 16; i++) { const y = VH + 20 - ((clock * (10 + i % 4 * 5) + i * 41 + sc * 0.3) % (VH + 40) + VH + 40) % (VH + 40); ctx.fillStyle = `rgba(255,236,190,${0.14 + 0.12 * Math.sin(clock + i)})`; ctx.save(); ctx.translate((i * 67) % VW, y); ctx.rotate(Math.sin(clock * 0.5 + i) * 0.4); ctx.fillText(W[(i * 7) % W.length], 0, 0); ctx.restore(); }
   },
   king(cam, o) {
@@ -766,7 +766,7 @@ const DRAW = {
     ctx.fillStyle = `rgba(255,240,180,${0.2 + 0.1 * Math.sin(clock * 4)})`; ctx.fillRect(-11, -44, 22, 44);
     for (let k = 0; k < 7; k++) { ctx.fillStyle = RAINBOW[k % 4]; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock * 6 + k); circ(Math.cos(Math.PI + k * Math.PI / 6) * 13, -44 + Math.sin(Math.PI + k * Math.PI / 6) * 13, 1.8); } ctx.globalAlpha = 1; wtxt('ゴール', 0, -62, 9, '#ffe27a');
   },
-  sign(e) { box('#7b5230', -1.5, -16, 3, 16); const w = e.s.length * 9 + 10; ctx.fillStyle = '#b98450'; rr(-w / 2, -33, w, 17, 3); ctx.fillStyle = '#fff3d6'; rr(-w / 2 + 2, -31, w - 4, 13, 2); ctx.font = '800 9px "Hiragino Sans","Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#4a2f16'; ctx.fillText(e.s, 0, -21); },
+  sign(e) { box('#7b5230', -1.5, -16, 3, 16); const w = e.s.length * 9 + 10; ctx.fillStyle = '#b98450'; rr(-w / 2, -33, w, 17, 3); ctx.fillStyle = '#fff3d6'; rr(-w / 2 + 2, -31, w - 4, 13, 2); ctx.font = '800 9px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#4a2f16'; ctx.fillText(e.s, 0, -21); },
   gate() {
     const g = ctx.createLinearGradient(-16, 0, 16, 0); g.addColorStop(0, 'rgba(190,160,255,0)'); g.addColorStop(0.5, `rgba(230,215,255,${0.75 + 0.2 * Math.sin(clock * 6)})`); g.addColorStop(1, 'rgba(190,160,255,0)'); ctx.fillStyle = g; ctx.fillRect(-16, 0, 32, VH);
     for (let i = 0; i < 6; i++) { const y = (i * 42 + clock * 50) % VH, d = i % 2 ? 1 : -1; ctx.fillStyle = '#fff'; poly(d * 6 - 4, y, d * 6 + 4, y, d * 6, y + d * 7); }
@@ -846,7 +846,7 @@ function singerBoss(mood, face, word) {
   else { ctx.fillStyle = '#1d2a1d'; if (sing) { ctx.strokeStyle = '#1d2a1d'; ctx.lineWidth = 2.4; for (const x of [-4, 12]) { ctx.beginPath(); ctx.arc(x, -3, 4, Math.PI * 1.1, -0.3); ctx.stroke(); } } else { oval(-4, -5, 2.6, 5); oval(12, -5, 2.6, 5); } ctx.fillStyle = '#7a2a3a'; const o = sing ? 7 + Math.sin(clock * 22) * 2.5 : 2; oval(5, 10, sing ? 7 : 4, o); if (sing) { ctx.fillStyle = '#ff8f9f'; oval(5, 10 + o * 0.5, 4.4, o * 0.36); } }
   ctx.fillStyle = '#e8343f'; poly(0, 23, -10, 18, -10, 29); poly(0, 23, 10, 18, 10, 29); circ(0, 23.5, 2.6); ctx.restore();   // 蝶ネクタイ
   ctx.save(); ctx.translate(23, 14); ctx.rotate(tired ? 1.4 : -0.5); box('#2a2540', -2, 0, 4, 15); ctx.fillStyle = '#c9cfe6'; circ(0, -2, 5); ctx.strokeStyle = '#7d83a6'; ctx.lineWidth = 0.7; for (let i = -1; i < 2; i++) { ctx.beginPath(); ctx.moveTo(-4.4, -2 + i * 2.4); ctx.lineTo(4.4, -2 + i * 2.4); ctx.stroke(); } ctx.restore();
-  ctx.scale(face, 1); if (mood === 'breath' && word) { ctx.font = '800 9px "Hiragino Sans","Noto Sans JP",sans-serif'; const w = ctx.measureText(word).width + 14, bx = Math.max(-1e9, face > 0 ? 12 : -12); ctx.fillStyle = '#fff'; rr(bx - w / 2, -52, w, 16, 7); poly(-3, -37, 4, -37, 0, -31); ctx.textAlign = 'center'; ctx.fillStyle = '#2a1f4a'; ctx.fillText(word, bx, -41); }
+  ctx.scale(face, 1); if (mood === 'breath' && word) { ctx.font = '800 9px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; const w = ctx.measureText(word).width + 14, bx = Math.max(-1e9, face > 0 ? 12 : -12); ctx.fillStyle = '#fff'; rr(bx - w / 2, -52, w, 16, 7); poly(-3, -37, 4, -37, 0, -31); ctx.textAlign = 'center'; ctx.fillStyle = '#2a1f4a'; ctx.fillText(word, bx, -41); }
   if (tired) for (let k = 0; k < 3; k++) { const a = clock * 4 + k * 2.1; starShape(Math.cos(a) * 24, -36 + Math.sin(a) * 5, 4, '#ffe27a'); }
 }
 function drawBoss() {
@@ -999,7 +999,7 @@ overlay.addEventListener('click', e => { if (state === 'story' && !(e.target.clo
 
 const trio = (x, y, hop = 0, k = 2.2) => CHARS.forEach((c, i) => { ctx.save(); ctx.translate(x + i * 17 * k, y - Math.abs(Math.sin(clock * 5 + i)) * hop); ctx.scale(k, k); drawChar(c, 0); ctx.restore(); });
 const ground = (c, e, y = 148) => { box(c, 0, y, VW, VH - y); box(e, 0, y, VW, 4); };
-const bubbleSay = (x, y, s, col = '#fff') => { ctx.font = '800 13px "Hiragino Sans","Noto Sans JP",sans-serif'; const w = ctx.measureText(s).width + 18; ctx.fillStyle = col; rr(x - w / 2, y - 14, w, 22, 10); poly(x - 5, y + 7, x + 5, y + 7, x - 2, y + 15); ctx.textAlign = 'center'; ctx.fillStyle = '#2a1f4a'; ctx.fillText(s, x, y + 2); };
+const bubbleSay = (x, y, s, col = '#fff') => { ctx.font = '800 13px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; const w = ctx.measureText(s).width + 18; ctx.fillStyle = col; rr(x - w / 2, y - 14, w, 22, 10); poly(x - 5, y + 7, x + 5, y + 7, x - 2, y + 15); ctx.textAlign = 'center'; ctx.fillStyle = '#2a1f4a'; ctx.fillText(s, x, y + 2); };
 function papa(x, y, mode, k = 2.4) {   // 大王の正体：ねぶそくのお父さん
   ctx.save(); ctx.translate(x, y); if (mode === 'sleep') { ctx.translate(-10, -9); ctx.rotate(-1.45); ctx.translate(0, 14); } ctx.scale(k, k);
   ctx.fillStyle = '#8fb4e8'; rr(-6, -13, 12, 12, 3); ctx.fillStyle = '#fff'; for (let i = -1; i < 2; i++) ctx.fillRect(i * 4 - 0.5, -13, 1, 12); ctx.fillStyle = '#6b5a4a'; ctx.fillRect(-5, -2, 4, 2.4); ctx.fillRect(1, -2, 4, 2.4);
@@ -1029,8 +1029,8 @@ const SCENE = {
   t1(t) { drawBG('white', 40); ground('#8480b3', '#fff'); mirror(200); ctx.globalAlpha = Math.max(0.12, 1 - t / 4); ctx.save(); ctx.translate(200, 142); ctx.scale(3.4, 3.4); shadowChar(CHARS[charIdx], 0); ctx.fillStyle = '#6a45a8'; rr(2.6, -13.4, 1.6, 5, 0.8); circ(3.4, -8, 2); ctx.restore(); ctx.globalAlpha = 1; bubbleSay(278, 74, 'しーっ'); },
   t2(t) { drawBG('tower', 0, { up: 0.5, cy: 400 - t * 24 }); box('#4a2f66', 0, 150, 130, 90); box('#ffcf8a', 0, 150, 130, 4); trio(24, 152, 3, 1.9); for (let i = 0; i < 4; i++) { ctx.fillStyle = '#ffe3b8'; rr(170 + i * 54, 126 - i * 30, 44, 7, 3.5); } ctx.fillStyle = '#0c0620'; ctx.beginPath(); ctx.moveTo(0, VH); const y = 200 - Math.min(26, t * 9); for (let x = 0; x <= VW; x += 8) ctx.lineTo(x, y + Math.sin(x / 22 + clock * 3) * 7); ctx.lineTo(VW, VH); ctx.fill(); },
   k0() { drawBG('tower', 0, { up: 0.95 }); ground('#4a2f66', '#ffcf8a'); ctx.save(); ctx.translate(286, 112); ctx.scale(1.4, 1.4); singerBoss('idle', -1); ctx.fillStyle = '#5fb52e'; rr(-15, 6, 18, 8, 4); ctx.restore(); trio(60, 150, 2); bubbleSay(112, 84, '大王？'); },
-  k1() { drawBG('king'); ground('#1d1238', '#a26be0'); ctx.fillStyle = '#0d0824'; rr(214, 20, 130, 150, 12); ctx.fillStyle = '#3a2466'; ctx.fillRect(232, 58, 94, 90); ctx.beginPath(); ctx.arc(279, 58, 47, Math.PI, 0); ctx.fill(); line(2, '#0d0824', 279, 12, 279, 148); ctx.fillStyle = '#ffd45a'; circ(271, 100, 3); circ(287, 100, 3); ctx.save(); ctx.translate(279, 100); ctx.rotate(Math.sin(clock * 1.5) * 0.05); ctx.fillStyle = '#fff3d6'; rr(-36, -34, 72, 22, 4); ctx.font = '800 14px "Hiragino Sans","Noto Sans JP",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#5a3a8a'; ctx.fillText('おやすみ中', 0, -18); ctx.restore(); trio(60, 150); },
-  k2(t) { drawBG('king'); ground('#1d1238', '#a26be0'); ctx.save(); ctx.translate(290, 150); ctx.scale(1.9, 1.9); kingBoss('idle', -1); ctx.restore(); ctx.font = '700 8px sans-serif'; bubbleSay(178, 52, 'はいってくるなー…（小声）'); trio(30, 150); },
+  k1() { drawBG('king'); ground('#1d1238', '#a26be0'); ctx.fillStyle = '#0d0824'; rr(214, 20, 130, 150, 12); ctx.fillStyle = '#3a2466'; ctx.fillRect(232, 58, 94, 90); ctx.beginPath(); ctx.arc(279, 58, 47, Math.PI, 0); ctx.fill(); line(2, '#0d0824', 279, 12, 279, 148); ctx.fillStyle = '#ffd45a'; circ(271, 100, 3); circ(287, 100, 3); ctx.save(); ctx.translate(279, 100); ctx.rotate(Math.sin(clock * 1.5) * 0.05); ctx.fillStyle = '#fff3d6'; rr(-36, -34, 72, 22, 4); ctx.font = '800 14px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#5a3a8a'; ctx.fillText('おやすみ中', 0, -18); ctx.restore(); trio(60, 150); },
+  k2(t) { drawBG('king'); ground('#1d1238', '#a26be0'); ctx.save(); ctx.translate(290, 150); ctx.scale(1.9, 1.9); kingBoss('idle', -1); ctx.restore(); ctx.font = '700 8px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; bubbleSay(178, 52, 'はいってくるなー…（小声）'); trio(30, 150); },
   e1(t) { drawBG('king', 0, { dawn: 0 }); ground('#1d1238', '#a26be0'); papa(260, 150, t > 1.4 ? 'tired' : 'shock'); const u = Math.min(1, t / 1.4); ctx.save(); ctx.translate(260 + u * 62, 150); ctx.rotate(u * 0.5); ctx.globalAlpha = 1 - u * 0.15; ctx.scale(1.3, 1.3 - u * 1.02); if (u < 1) kingBoss('idle', -1); else { ctx.fillStyle = '#170d2e'; ctx.beginPath(); ctx.ellipse(0, -10, 34, 22, 0, 0, TAU); ctx.fill(); } ctx.restore(); ctx.globalAlpha = 1; trio(60, 150); if (t > 1.6) bubbleSay(108, 84, 'えっ'); },
   e2(t) { drawBG('king', 0, { dawn: 0 }); ground('#1d1238', '#a26be0'); cradle(320, 150, false); txt('すぅ…', 344, 92 + Math.sin(clock * 2) * 3, 11, 'center', '#cfe9ff'); papa(228, 150, 'tired'); trio(50, 150); },
   e3(t) { const l = Math.min(1, t / 3.5); drawBG('park', 60, { lit: l }); shadeAll(0.3 * (1 - l)); ground('#2b2466', '#7ddc8a'); trio(40, 150, 2); papa(236, 150, 'tired'); cradle(326, 150, false); for (let i = 0; i < 6; i++) { const u = (t * 0.35 + i / 6) % 1; ctx.globalAlpha = Math.sin(u * Math.PI); txt('♪', 90 + i * 16 + u * 100, 100 - u * 50 + Math.sin(i + clock * 2) * 6, 13, 'center', RAINBOW[i % 5]); } ctx.globalAlpha = 1; },
