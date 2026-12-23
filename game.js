@@ -46,7 +46,13 @@ function resize() {
   overlay.style.fontSize = em + 'px';
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-  scale = cv.width / VW;
+  scale = cv.width / VW; showSize();
+}
+// はじめの画面の花火大会（show.js）。地面の高さは、縦長の画面ではメニューのすぐ上に合わせる
+function showSize() {
+  const W = innerWidth, H = innerHeight, port = W <= H; let ground = H * 0.93;
+  if (port && panel.classList.contains('ttl')) ground = Math.max(H * 0.3, H - panel.offsetHeight - (parseFloat(getComputedStyle(overlay).paddingBottom) || 0) - 6);
+  AOSHOW.resize(W, H, window.devicePixelRatio, ground, port);
 }
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 200));
@@ -470,7 +476,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 14;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 15;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
@@ -936,7 +942,7 @@ function charButton(ch, i) {
   b.addEventListener('click', () => {
     charIdx = i;
     try { localStorage.setItem(CHAR_KEY, ch.id); } catch (e) { /* 保存できなくても選べる */ }
-    b.parentNode.querySelectorAll('.ch').forEach((x, k) => x.classList.toggle('on', k === i));
+    b.parentNode.querySelectorAll('.ch').forEach((x, k) => x.classList.toggle('on', k === i)); AOSHOW.lead(i);
   });
   return b;
 }
@@ -967,7 +973,7 @@ function render() {
 function paint() {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   if (state === 'story') { drawScene(); return; }
-  if (!S || state === 'title') { drawBG(WORLD.STAGES[sel].theme, clock * 6, { up: 0.5 }); return; }
+  if (!S || state === 'title') return;   // はじめの画面は show.js が描く
   const done = S.dead >= 0 || state === 'clear';
   drawBG(S.theme, S.cam, { wind: S.wind, storm: S.boss && S.n === 1 && !done ? 1 : 0, cy: S.cy, up: 1 - S.cy / Math.max(1, S.rows * T - VH), dawn: S.n === 5 && done ? 1 : 0 });
   ctx.save();
@@ -1075,6 +1081,8 @@ function el(tag, text, cls) {
   if (text != null) e.textContent = text;
   return e;
 }
+// 題名は1文字ずつはずむ
+function logo(s) { const h = el('h1'); h.setAttribute('aria-label', s); [...s].forEach((ch, i) => { const a = el('span', null, 'l'), b = el('i', ch); a.style.setProperty('--i', i); a.setAttribute('aria-hidden', 'true'); a.append(b); h.append(a); }); return h; }
 function subBtn(label, fn) { const b = el('button', label, 'sub'); b.type = 'button'; b.addEventListener('click', fn); return b; }
 function setPanel(nodes, label, act, subs) {
   const go = el('button', label);
@@ -1098,7 +1106,7 @@ function nameBox() {
     playerName = inp.value.trim().slice(0, 8);
     if (playerName) inp.classList.remove('need');
     try { localStorage.setItem(NAME_KEY, playerName); } catch (e) { /* 保存できなくても使える */ }
-    if (state === 'title') stageInfo();
+    if (state === 'title') { stageInfo(); }
   });
   wrap.append(inp);
   return wrap;
@@ -1109,7 +1117,7 @@ function stageRow() {   // ステージえらび
   WORLD.STAGES.forEach((s, i) => {
     const open = i < sv.open, b = el('button', null, 'st t-' + s.theme + (i === sel ? ' on' : '') + (open ? '' : ' lock')); b.type = 'button';
     b.append(el('b', open ? String(i + 1) : '🔒'), el('span', open ? s.name : '？？？')); b.setAttribute('aria-label', 'ステージ' + (i + 1) + (open ? ' ' + s.name : '（まだ開いていません）'));
-    b.addEventListener('click', () => { if (!open) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; } sel = i; row.childNodes.forEach((x, k) => x.classList.toggle('on', k === i)); stageInfo(); });
+    b.addEventListener('click', () => { if (!open) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; } sel = i; row.childNodes.forEach((x, k) => x.classList.toggle('on', k === i)); stageInfo(); AOSHOW.theme(s.theme); });
     row.append(b);
   });
   return row;
@@ -1125,11 +1133,33 @@ function showTitle() {
   row.append(charRow(), nameBox());
   const top = el('p', topLineText(), 'small tight'), info = el('p', '', 'small tight');
   top.id = 'topline'; info.id = 'stinfo';
-  setPanel([el('h1', 'あおりんごナイトラン'), stageRow(), info, row, top], 'スタート', () => start(), [subBtn('ランキング', showRank), subBtn('おはなし', () => { initAudio(); startMusic(); showStory(sel, () => (sel === 5 && sv.end ? showStory(6, showTitle) : showTitle())); })]);
+  setPanel([logo('あおりんごナイトラン'), stageRow(), info, row, top], 'スタート', () => start(), [subBtn('ランキング', showRank), subBtn('おはなし', () => { initAudio(); startMusic(); showStory(sel, () => (sel === 5 && sv.end ? showStory(6, showTitle) : showTitle())); })]);
   panel.classList.add('ttl'); panel.append(AORINGO.links('run')); stageInfo();
   const bg = subBtn('', () => setSound(soundMode === 0 ? 1 : 0)); bg.id = 'bgm'; panel.querySelector('button.sub').before(bg); bgmLabel();   // スタート前にBGMを入り切りする
   if (db || homeApi) dbRefreshSoon();
+  showOn(); if (!opened) opening();
 }
+// はじめて開いた時だけ：花火と題名を見せてから、メニューを出す（さわるとすぐ出る）
+let opened = false, openT = 0;
+function opening() {
+  opened = true; if (calm) return; panel.classList.add('op'); AOSHOW.opening(4.2); openT = setTimeout(openDone, 4200);
+}
+function openDone() {   // さわった指が、出てきたボタンまで押してしまわないように、少しだけ待つ
+  clearTimeout(openT); AOSHOW.opening(0); if (!panel.classList.contains('op')) return;
+  panel.classList.replace('op', 'hold'); setTimeout(() => panel.classList.remove('hold'), 380);
+}
+function showOn() {
+  document.body.classList.add('ttl'); showSize(); AOSHOW.theme(WORLD.STAGES[sel].theme); AOSHOW.lead(charIdx);
+  AOSHOW.start({ bang: size => { if (AORINGO.isOpen()) return; const v = Math.min(0.03, size / 2600); beep(150 + Math.random() * 40, 46, 0.32, 'triangle', v * 1.6); beep(1500 + Math.random() * 900, 500, 0.12, 'triangle', v * 0.22, 0.05); },
+    hero: (c, i, s) => { const keep = ctx; ctx = c; try { drawChar(CHARS[i], s, true); } finally { ctx = keep; } } });
+}
+if (window.ResizeObserver) new ResizeObserver(() => { if (state === 'title' && AOSHOW.on) showSize(); }).observe(panel);   // 順位の行などがあとから出たら、地面の高さを合わせ直す
+function showOff() { openDone(); AOSHOW.stop(); document.body.classList.remove('ttl'); }
+document.addEventListener('pointerdown', e => {
+  if (state !== 'title' || AORINGO.isOpen() || $('guide').className) return;
+  if (panel.classList.contains('op')) { openDone(); initAudio(); startMusic(); return; }
+  if (!e.target.closest('button,input,label,a')) { initAudio(); startMusic(); AOSHOW.tap(e.clientX, e.clientY); }
+});
 function showResult() {
   shown = true;
   const r = result, t = Math.floor(S.time), ts = Math.floor(t / 60) + '分' + String(t % 60).padStart(2, '0') + '秒', n = S.n, last = n === WORLD.STAGES.length - 1;
@@ -1206,10 +1236,11 @@ function frame(ts) {
   if (window.__freeze) { requestAnimationFrame(frame); return; }
   accu += d;
   while (accu >= STEP) { if (state === 'play') tick(); accu -= STEP; }
-  fxStep(d); render();
+  if (state !== 'title' && AOSHOW.on) showOff();
+  fxStep(d); render(); AOSHOW.step(d);
   requestAnimationFrame(frame);
 }
-resize(); loadSave(); sel = Math.min(sv.open, WORLD.STAGES.length) - 1; showTitle();
+AOSHOW.attach($('show')); resize(); loadSave(); sel = Math.min(sv.open, WORLD.STAGES.length) - 1; showTitle();
 requestAnimationFrame(frame);
 // 画面が作り直された時に、打ちかけの名前と選んだ主人公を戻す（使える時だけ）
 try {
