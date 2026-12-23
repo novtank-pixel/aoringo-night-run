@@ -3,7 +3,20 @@
 'use strict';
 
 // ---------- 基本の数字 ----------
-const { T, VW, VH, STEP } = WORLD;   // マス目と画面の大きさ（world.js）
+const { T, VH, STEP } = WORLD, VIEW = WORLD.VW, WIDE = 520;   // マス目と画面の大きさ（world.js）
+let VW = VIEW, OX = 0, bgX = 0, padL = 0, padR = 0;   // 描く幅（横長の画面では WIDE まで広げる。動きの計算は VIEW のまま）・広げた分の半分・物語の絵の左端・切り欠きをよける幅
+
+// ---------- iPhone のホーム画面から開いた時 ----------
+// iPhone のブラウザは全画面にできないので、ホーム画面に置いてもらう。置き場所ごとに控えが別になるので、名前と進み具合は番地の後ろ（#t=…）に付けて渡す
+const HOME = navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches), IPHONE = /iPhone|iPod/.test(navigator.userAgent);
+try {
+  const m = location.hash.match(/^#t=(.+)$/);
+  if (m && HOME && !localStorage.getItem('aoringo_run_v2')) {
+    const d = JSON.parse(decodeURIComponent(m[1])), nm = String(d.n || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 8), int = (v, hi) => Math.max(0, Math.min(hi, Math.floor(Number(v)) || 0)), six = (a, hi) => (Array.isArray(a) ? a : []).slice(0, 6).map(v => int(v, hi));
+    const sv0 = { open: Math.max(1, int(d.o, 6)), seen: {}, by: {} }; for (let i = 0; i < sv0.open; i++) sv0.seen[i] = 1; if (d.e) sv0.end = true; if (nm) sv0.by[nm] = { s: six(d.s, 99999), g: six(d.g, 3) };
+    localStorage.setItem('aoringo_run_v2', JSON.stringify(sv0)); if (nm) localStorage.setItem('aoringo_name_v1', nm); if (d.c) localStorage.setItem('aoringo_char_v1', String(d.c).slice(0, 12));
+  }
+} catch (e) { /* 渡せなくても、最初から遊べる */ }
 const BEST_KEY = 'aoringo_best_v1';
 const $ = id => document.getElementById(id);
 const cv = $('cv'), gctx = cv.getContext('2d');
@@ -21,13 +34,16 @@ const stage = $('stage'), overlay = $('overlay'), panel = $('panel');
 let scale = 1;
 
 function resize() {
-  const W = innerWidth, H = innerHeight;
+  const W = innerWidth, H = innerHeight, safe = getComputedStyle($('safe'));
   let w, h;
-  if (W > H) { h = H; w = Math.min(W, h * 5 / 3); h = w * 3 / 5; }
+  if (W > H) { h = H; w = Math.min(W, h * WIDE / VH); h = Math.min(h, w * 3 / 5); }   // 横長の画面は、左右の端まで広げる
   else { w = W; h = w * 3 / 5; if (h > H * 0.6) { h = H * 0.6; w = h * 5 / 3; } }
   stage.style.width = w + 'px'; stage.style.height = h + 'px';
-  stage.style.fontSize = (w / 40) + 'px';
-  overlay.style.fontSize = (w / 40) + 'px';
+  const em = h / 24, side = Math.max(0, (W - w) / 2), gap = s => Math.max(0, Math.max(parseFloat(s) || 0, W > H ? 12 : 0) - side);   // 画面の角の丸みと切り欠きに、文字やボタンが隠れないようにする
+  VW = Math.max(VIEW, Math.min(WIDE, w / h * VH)); OX = (VW - VIEW) / 2; padL = gap(safe.paddingLeft) / h * VH; padR = gap(safe.paddingRight) / h * VH;
+  stage.style.setProperty('--ir', gap(safe.paddingRight) + 'px');
+  stage.style.fontSize = em + 'px';
+  overlay.style.fontSize = em + 'px';
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   scale = cv.width / VW;
@@ -221,9 +237,11 @@ function startMusic() {
   const req = root.requestFullscreen || root.webkitRequestFullscreen;
   const exit = document.exitFullscreen || document.webkitExitFullscreen;
   const now = () => document.fullscreenElement || document.webkitFullscreenElement;
-  // 全画面にできない機種（iPhoneなど）ではボタンを出さない
-  if (!req || document.fullscreenEnabled === false || document.webkitFullscreenEnabled === false) fsBtn.classList.add('none');
+  // 全画面にできない機種ではボタンを出さない。iPhone では、ホーム画面に置く方法を見せる
+  const no = !req || document.fullscreenEnabled === false || document.webkitFullscreenEnabled === false, tip = IPHONE && !HOME;
+  if (tip) fsBtn.classList.add('tip'); else if (no) fsBtn.classList.add('none');
   fsBtn.addEventListener('click', () => {
+    if (tip) { showGuide(); return; }
     initAudio();
     try {
       if (now()) { exit.call(document); return; }
@@ -353,7 +371,7 @@ function puff(x, y, col, n = 6, sp = 60, o) {
 }
 const ring = (x, y, col, r = 26, life = 0.35) => parts.push({ x, y, vx: 0, vy: 0, g: 0, life, max: life, col, ring: r });
 function firework() {
-  const x = S.cam + 40 + Math.random() * (VW - 80), y = S.cy + 30 + Math.random() * 80, col = RAINBOW[Math.floor(Math.random() * 5)];
+  const x = S.cam - OX + 40 + Math.random() * (VW - 80), y = S.cy + 30 + Math.random() * 80, col = RAINBOW[Math.floor(Math.random() * 5)];
   const sy = S.flip ? S.rows * T - y : y;
   for (let k = 0; k < 2; k++) for (let i = 0; i < 30; i++) {
     const a = i / 30 * 6.283, v = (k ? 38 : 68) + Math.random() * 16;
@@ -452,7 +470,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 11;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 12;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
@@ -578,7 +596,7 @@ function dbRefreshSoon() {   // 開くたびに読み直す（短い間に何度
 const TAU = 6.2832;
 const stars = [];
 { let s = 12345; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  for (let i = 0; i < 60; i++) stars.push({ x: rnd() * VW, y: rnd() * 150, r: rnd() < 0.2 ? 1.6 : 1, s: 1 + rnd() * 2, p: rnd() * 6 }); }
+  for (let i = 0; i < 60; i++) stars.push({ x: rnd() * WIDE, y: rnd() * 150, r: rnd() < 0.2 ? 1.6 : 1, s: 1 + rnd() * 2, p: rnd() * 6 }); }
 const circ = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); ctx.fill(); };
 const oval = (x, y, a, b, u = 0) => { ctx.beginPath(); ctx.ellipse(x, y, a, b, u, 0, TAU); ctx.fill(); };
 const poly = (...p) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); ctx.fill(); };
@@ -610,7 +628,7 @@ function starShape(x, y, r, col, u = 0) { ctx.fillStyle = col; ctx.beginPath(); 
 function sky(...c) { const g = ctx.createLinearGradient(0, 0, 0, VH); c.forEach((v, i) => g.addColorStop(i / (c.length - 1), v)); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH); }
 function starry(cam, a = 1) {
   ctx.fillStyle = '#fff';
-  for (const s of stars) { ctx.globalAlpha = a * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(clock * s.s + s.p))); ctx.fillRect(((s.x - cam * 0.04) % VW + VW) % VW, s.y, s.r, s.r); }
+  for (const s of stars) { ctx.globalAlpha = a * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(clock * s.s + s.p))); ctx.fillRect(((s.x - cam * 0.04) % WIDE + WIDE) % WIDE, s.y, s.r, s.r); }
   ctx.globalAlpha = 1;
 }
 const tile = (cam, k, w, fn) => { const o = -(((cam * k) % w) + w) % w; for (let i = 0; o + i * w < VW + w; i++) fn(o + i * w, i + Math.floor(cam * k / w)); };   // 背景をくり返して並べる
@@ -648,7 +666,7 @@ const BG = {
   },
   sea(cam) {
     sky('#1b7f96', '#125a86', '#0c2a5a', '#0a1338');
-    for (let i = 0; i < 5; i++) { const x = ((i * 110 - cam * 0.1) % 550 + 550) % 550 - 60; ctx.fillStyle = `rgba(190,255,240,${0.06 + 0.03 * Math.sin(clock + i)})`; poly(x, 0, x + 34, 0, x - 30, VH, x - 96, VH); }
+    for (let i = 0; i < 6; i++) { const x = ((i * 110 - cam * 0.1) % 660 + 660) % 660 - 60; ctx.fillStyle = `rgba(190,255,240,${0.06 + 0.03 * Math.sin(clock + i)})`; poly(x, 0, x + 34, 0, x - 30, VH, x - 96, VH); }
     tile(cam, 0.16, 420, x => {   // 明かりの消えかけた都
       ctx.fillStyle = 'rgba(130,240,230,.1)'; ctx.beginPath(); ctx.arc(x + 160, 214, 108, Math.PI, 0); ctx.fill();
       ctx.fillStyle = '#0f2b57'; [[80, 150, 22], [112, 126, 18], [142, 104, 30], [182, 134, 20], [212, 156, 24]].forEach(([a, y, w]) => { ctx.fillRect(x + a, y, w, 90); ctx.beginPath(); ctx.arc(x + a + w / 2, y, w / 2, Math.PI, 0); ctx.fill(); });
@@ -675,9 +693,9 @@ const BG = {
   },
   tower(cam, o) {
     const u = o.up === undefined ? 0.4 : o.up; sky(u > 0.6 ? '#0d1140' : '#1c1440', u > 0.6 ? '#3b2f86' : '#4a2566', u > 0.6 ? '#e08a8f' : '#7a3a5c'); starry(cam, 0.4 + u * 0.6); if (u > 0.55) moon(300, 40 + (1 - u) * 60, 20);
-    const sc = o.cy || 0; ctx.fillStyle = 'rgba(20,14,60,.55)'; ctx.fillRect(40, 0, 320, VH);
+    const sc = o.cy || 0; ctx.save(); ctx.translate(OX, 0); ctx.fillStyle = 'rgba(20,14,60,.55)'; ctx.fillRect(40, 0, 320, VH);
     for (let r = -1; r < 6; r++) { const y = r * 56 + (-(sc * 0.5) % 56 + 56) % 56; ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(40, y, 320, 2); for (let k = 0; k < 3; k++) { const x = 90 + k * 100 + (Math.floor((sc * 0.5) / 56) + r) % 2 * 30; ctx.fillStyle = 'rgba(255,214,140,.22)'; ctx.fillRect(x, y + 18, 14, 24); ctx.beginPath(); ctx.arc(x + 7, y + 18, 7, Math.PI, 0); ctx.fill(); } }
-    ctx.textAlign = 'center'; ctx.font = '700 15px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; const W = 'あいうえおかきくけこさしすせそたちつてとなにぬねの';   // のぼっていく言葉
+    ctx.restore(); ctx.textAlign = 'center'; ctx.font = '700 15px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; const W = 'あいうえおかきくけこさしすせそたちつてとなにぬねの';   // のぼっていく言葉
     for (let i = 0; i < 16; i++) { const y = VH + 20 - ((clock * (10 + i % 4 * 5) + i * 41 + sc * 0.3) % (VH + 40) + VH + 40) % (VH + 40); ctx.fillStyle = `rgba(255,236,190,${0.14 + 0.12 * Math.sin(clock + i)})`; ctx.save(); ctx.translate((i * 67) % VW, y); ctx.rotate(Math.sin(clock * 0.5 + i) * 0.4); ctx.fillText(W[(i * 7) % W.length], 0, 0); ctx.restore(); }
   },
   king(cam, o) {
@@ -687,7 +705,7 @@ const BG = {
     tile(cam, 0.3, 340, x => { ctx.fillStyle = dawn ? '#5a3a78' : '#0d0824'; ctx.fillRect(x + 60, 120, 190, 100); [[60, 84], [110, 62], [160, 40], [206, 66], [240, 92]].forEach(([a, y]) => { ctx.fillRect(x + a - 10, y, 20, 140); poly(x + a - 14, y, x + a, y - 34, x + a + 14, y); }); ctx.fillStyle = dawn ? '#ffe9a8' : '#6b2f7a'; [[60, 100], [110, 84], [160, 64], [206, 88], [240, 112]].forEach(([a, y]) => rr(x + a - 2, y, 4, 9, 2)); });
   },
 };
-const drawBG = (t, cam = 0, o = {}) => BG[t](cam, o);
+const drawBG = (t, cam = 0, o = {}) => { ctx.save(); ctx.translate(bgX, 0); BG[t](cam, o); if (state === 'story' && t === 'ark') box('#12305c', 0, VH, VW, 20); ctx.restore(); };
 
 // ---------- 床や箱 ----------
 const SKIN = {   // 地面の色：[中, 縁, 縁の影]
@@ -696,13 +714,13 @@ const SKIN = {   // 地面の色：[中, 縁, 縁の影]
 };
 function drawTiles() {
   const g = S.grid, skin = SKIN[S.theme], up = S.flip ? 1 : -1;
-  const x0 = Math.max(0, Math.floor(S.cam / T) - 1), x1 = Math.min(S.cols - 1, Math.floor((S.cam + VW) / T) + 1), y0 = Math.max(0, Math.floor(S.cy / T) - 1), y1 = Math.min(S.rows - 1, Math.floor((S.cy + VH) / T) + 1);
+  const x0 = Math.floor(S.cam / T) - 1, x1 = Math.floor((S.cam + VW) / T) + 1, y0 = Math.max(0, Math.floor(S.cy / T) - 1), y1 = Math.min(S.rows - 1, Math.floor((S.cy + VH) / T) + 1);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-    const c = g[ty][tx]; if (c === ' ') continue;
+    const gx = Math.max(0, Math.min(S.cols - 1, tx)), c = g[ty][gx]; if (c === ' ' || (gx !== tx && c !== '#' && c !== 'D')) continue;
     const x = tx * T; let y = ty * T;
     const b = bumps.length && bumps.find(q => q.tx === tx && q.ty === ty); if (b) y -= Math.sin(b.t / 0.18 * Math.PI) * 5;
     if (c === '#') {
-      box(skin[0], x, y, T + 0.5, T + 0.5); const open = d => ty + d >= 0 && ty + d < S.rows && !WORLD.isSolid(g[ty + d][tx]);
+      box(skin[0], x, y, T + 0.5, T + 0.5); const open = d => ty + d >= 0 && ty + d < S.rows && !WORLD.isSolid(g[ty + d][gx]);
       if (open(up)) { if (up < 0) { box(skin[1], x, y, T + 0.5, 4); box(skin[2], x, y + 4, T + 0.5, 1.5); } else { box(skin[1], x, y + T - 4, T + 0.5, 4); box(skin[2], x, y + T - 5.5, T + 0.5, 1.5); } }
       else if (open(-up)) box(skin[2], x, up < 0 ? y + T - 3 : y, T + 0.5, 3);
       else box('rgba(255,255,255,.05)', x + ((tx + ty) % 2 ? 3 : 9), y + 5, 4, 3);
@@ -876,7 +894,7 @@ function drawChase() {
 function drawRise() {
   const r = S.rise; if (!r || !r.on) return; const y = r.y; ctx.fillStyle = '#0c0620'; ctx.beginPath(); ctx.moveTo(S.cam - 5, y + 320); for (let x = 0; x <= VW + 10; x += 8) ctx.lineTo(S.cam + x - 5, y + Math.sin(x / 22 + clock * 3) * 6 + Math.sin(x / 9 - clock * 5) * 2); ctx.lineTo(S.cam + VW + 5, y + 320); ctx.fill();
   ctx.strokeStyle = '#8a4fe0'; ctx.lineWidth = 1.6; ctx.beginPath(); for (let x = 0; x <= VW + 10; x += 8) ctx.lineTo(S.cam + x - 5, y + Math.sin(x / 22 + clock * 3) * 6 + Math.sin(x / 9 - clock * 5) * 2); ctx.stroke();
-  for (let i = 0; i < 6; i++) { const x = S.cam + 30 + i * 68, u = Math.sin(clock * 1.7 + i * 2); ctx.fillStyle = '#0c0620'; rr(x - 4, y - 14 - u * 8, 8, 40, 4); circ(x, y - 15 - u * 8, 6); if (i % 2) { ctx.fillStyle = '#ff6b8b'; circ(x - 14, y + 18, 2); circ(x - 7, y + 18, 2); } }
+  for (let i = 0; i * 68 < VW - 50; i++) { const x = S.cam + 30 + i * 68, u = Math.sin(clock * 1.7 + i * 2); ctx.fillStyle = '#0c0620'; rr(x - 4, y - 14 - u * 8, 8, 40, 4); circ(x, y - 15 - u * 8, 6); if (i % 2) { ctx.fillStyle = '#ff6b8b'; circ(x - 14, y + 18, 2); circ(x - 7, y + 18, 2); } }
 }
 
 // ---------- 主人公 ----------
@@ -923,15 +941,16 @@ function charButton(ch, i) {
   return b;
 }
 function drawHUD() {
-  const h = S.h; box('rgba(8,10,36,.45)', 0, 0, VW, 20);
+  const h = S.h; box('rgba(8,10,36,.45)', 0, 0, VW, 20); ctx.save(); ctx.translate(padL, 0);
   for (let i = 0; i < 3; i++) heart(12 + i * 13, 9, i < S.hearts && S.hearts === 1 ? 5 + Math.sin(clock * 9) : 5, i < S.hearts ? '#ff6b8b' : 'rgba(255,255,255,.22)');
   drawApple(58, 11, 4.2, '#9be15d', '#e2fbbd'); txt(S.apples + '/' + S.total, 66, 14, 9);
   for (let i = 0; i < 3; i++) if (i < S.golds) drawApple(118 + i * 13, 11, 4.2, '#ffc93c', '#fff3b8'); else { ctx.fillStyle = 'rgba(255,255,255,.22)'; circ(118 + i * 13, 11, 4); }
   const t = Math.floor(S.time);
-  txt(Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), 205, 14, 9, 'center');
-  txt('スコア ' + S.score.toLocaleString('ja-JP'), VW - 46, 14, 10, 'right', '#ffe27a');
+  txt(Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), VW / 2 + 5 - padL, 14, 9, 'center');
+  txt('スコア ' + S.score.toLocaleString('ja-JP'), VW - 46 - padR - padL, 14, 10, 'right', '#ffe27a');
   let x = 8; if (h.star > 0) { starShape(x + 6, 31, 6.5, RAINBOW[Math.floor(clock * 10) % 5]); box('rgba(8,10,36,.6)', x + 16, 28, 52, 6); box('#ffe27a', x + 17, 29, 50 * h.star / 9, 4); x += 78; }
   if (h.big) { drawApple(x + 6, 32, 5.5, '#6fd13a', '#e2fbbd'); x += 18; } if (h.wing) { ctx.fillStyle = '#7ddc8a'; oval(x + 3, 31, 6, 2.6, 0.5); oval(x + 11, 31, 6, 2.6, -0.5); x += 20; }
+  ctx.restore();
   const b = S.boss; if (b) { txt(BOSS[b.t][1], VW / 2 - 78, 34, 9, 'right', '#fff'); box('rgba(8,10,36,.7)', VW / 2 - 72, 26, 144, 9); for (let i = 0; i < b.max; i++) box(i < b.hp ? (b.hp <= 2 && Math.floor(clock * 6) % 2 ? '#ffb0c0' : '#ff6b8b') : 'rgba(255,255,255,.14)', VW / 2 - 70 + i * 140 / b.max, 28, 140 / b.max - 2, 5); }
   if (S.sail >= 0) { const u = S.sail / S.lock.sail; box('rgba(8,10,36,.7)', VW / 2 - 72, 27, 144, 6); box('#8fd3ff', VW / 2 - 70, 28.5, 140 * u, 3); ctx.fillStyle = '#ffe27a'; poly(VW / 2 - 70 + 140 * u - 5, 27, VW / 2 - 70 + 140 * u + 6, 27, VW / 2 - 70 + 140 * u + 3, 33, VW / 2 - 70 + 140 * u - 3, 33); }
 }
@@ -940,7 +959,12 @@ function drawBanner() {
   const slide = (1 - Math.min(1, b.t * 6)) * 60; ctx.globalAlpha = a * 0.72; ctx.fillStyle = b.boss ? '#4a0f2e' : '#0b1026'; const hh = b.a ? 50 : 34; ctx.fillRect(0, 98 - hh / 2, VW, hh); ctx.globalAlpha = a; if (b.boss) { ctx.fillStyle = '#ff6b8b'; ctx.fillRect(0, 98 - hh / 2, VW, 2); ctx.fillRect(0, 96 + hh / 2, VW, 2); }
   if (b.a) txt(b.a, VW / 2 - slide, 90, 10, 'center', '#ffd6e0'); txt(b.b, VW / 2 + slide, b.a ? 113 : 105, 21, 'center', b.boss ? '#fff' : '#b8f27a'); ctx.globalAlpha = 1;
 }
+// 広げた画面では、動きの計算に使うカメラより左から描く（ステージの外は、端の床をのばして見せる）
 function render() {
+  if (!S || !OX) { paint(); return; }
+  const c = S.cam; S.cam = c - OX; try { paint(); } finally { S.cam = c; }
+}
+function paint() {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   if (state === 'story') { drawScene(); return; }
   if (!S || state === 'title') { drawBG(WORLD.STAGES[sel].theme, clock * 6, { up: 0.5 }); return; }
@@ -969,7 +993,7 @@ function render() {
     const b = S.boss; if (b) { ctx.fillStyle = `rgba(255,233,168,${a})`; const by = S.flip ? S.rows * T - b.y + 8 : b.y - 8; circ(b.x - S.cam - 6, by, 2.4); circ(b.x - S.cam + 6, by, 2.4); }
   }
   if (flash > 0) { ctx.globalAlpha = Math.min(0.85, flash); ctx.fillStyle = flashCol; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
-  if (iris < 1) { const hx = S.h.x + 5 - S.cam, hy = S.h.y + 7 - S.cy, r = iris * iris * 470; ctx.fillStyle = '#060818'; ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.arc(hx, hy, r, 0, TAU, true); ctx.fill(); }   // 丸く開く場面転換
+  if (iris < 1) { const hx = S.h.x + 5 - S.cam, hy = S.h.y + 7 - S.cy, r = iris * iris * 600; ctx.fillStyle = '#060818'; ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.arc(hx, hy, r, 0, TAU, true); ctx.fill(); }   // 丸く開く場面転換
   drawHUD(); drawBanner();
 }
 
@@ -998,7 +1022,7 @@ function storyEnd() { const f = story.then; story = null; f(); }
 overlay.addEventListener('click', e => { if (state === 'story' && !(e.target.closest && e.target.closest('button'))) storyNext(); });   // ボタン以外の場所を押しても進む
 
 const trio = (x, y, hop = 0, k = 2.2) => CHARS.forEach((c, i) => { ctx.save(); ctx.translate(x + i * 17 * k, y - Math.abs(Math.sin(clock * 5 + i)) * hop); ctx.scale(k, k); drawChar(c, 0); ctx.restore(); });
-const ground = (c, e, y = 148) => { box(c, 0, y, VW, VH - y); box(e, 0, y, VW, 4); };
+const ground = (c, e, y = 148) => { box(c, bgX, y, VW, VH + 20 - y); box(e, bgX, y, VW, 4); };
 const bubbleSay = (x, y, s, col = '#fff') => { ctx.font = '800 13px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; const w = ctx.measureText(s).width + 18; ctx.fillStyle = col; rr(x - w / 2, y - 14, w, 22, 10); poly(x - 5, y + 7, x + 5, y + 7, x - 2, y + 15); ctx.textAlign = 'center'; ctx.fillStyle = '#2a1f4a'; ctx.fillText(s, x, y + 2); };
 function papa(x, y, mode, k = 2.4) {   // 大王の正体：ねぶそくのお父さん
   ctx.save(); ctx.translate(x, y); if (mode === 'sleep') { ctx.translate(-10, -9); ctx.rotate(-1.45); ctx.translate(0, 14); } ctx.scale(k, k);
@@ -1015,19 +1039,19 @@ function cradle(x, y, awake) {
 }
 const bell = (x, y) => { ctx.fillStyle = '#c99a3a'; ctx.beginPath(); ctx.moveTo(x - 22, y); ctx.quadraticCurveTo(x - 18, y - 42, x, y - 44); ctx.quadraticCurveTo(x + 18, y - 42, x + 22, y); ctx.fill(); ctx.fillStyle = '#f4d3e2'; rr(x - 25, y - 24, 50, 18, 8); rr(x - 20, y - 36, 40, 12, 6); ctx.fillStyle = '#ff8fb1'; for (let i = 0; i < 5; i++) heart(x - 18 + i * 9, y - 15, 2.4, '#ff8fb1'); };
 const boomAt = (x, y, r, u, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.globalAlpha = Math.max(0, 1 - u); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, p = r * Math.sqrt(u), q = p * 0.7; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q + u * u * 12); ctx.lineTo(x + Math.cos(a) * p, y + Math.sin(a) * p + u * u * 14); ctx.stroke(); } ctx.globalAlpha = 1; };
-const shadeAll = a => { ctx.fillStyle = `rgba(4,3,18,${a})`; ctx.fillRect(0, 0, VW, VH); };
+const shadeAll = a => { ctx.fillStyle = `rgba(4,3,18,${a})`; ctx.fillRect(bgX, 0, VW, VH + 20); };
 const SCENE = {
   p1(t) { drawBG('park', clock * 5); ground('#2b2466', '#7ddc8a'); trio(150, 150, 5); },
   p2(t) { const l = Math.max(0, 1 - t / 2.4); drawBG('park', 60, { lit: l }); shadeAll(0.35 * (1 - l)); ground('#1d1848', '#3f7a58'); trio(150, 150); if (l < 0.3) bubbleSay(196, 86, '？？'); },
   p3(t) { drawBG('park', 60, { lit: 0 }); shadeAll(0.4); ctx.save(); ctx.translate(286, 170 - Math.min(1, t) * 14); ctx.scale(2.1, 2.1); kingBoss('idle', -1); ctx.restore(); ground('#1d1848', '#3f7a58'); trio(60, 150, 3); },
-  a1(t) { drawBG('ark', clock * 8, { wind: 0 }); ctx.save(); ctx.translate(40, Math.sin(clock * 1.2) * 3); ctx.scale(0.8, 0.8); drawArk(110, 158, 260, true); ctx.restore(); ctx.fillStyle = '#2a2f63'; poly(0, 120, 96, 132, 96, 240, 0, 240); trio(8, 128, 2, 1.7); },
+  a1(t) { drawBG('ark', clock * 8, { wind: 0 }); ctx.save(); ctx.translate(40, Math.sin(clock * 1.2) * 3); ctx.scale(0.8, 0.8); drawArk(110, 158, 260, true); ctx.restore(); ctx.fillStyle = '#2a2f63'; poly(bgX, 120, 96, 132, 96, 260, bgX, 260); trio(8, 128, 2, 1.7); },
   a2() { drawBG('ark', 30); ground('#2a2f63', '#e2c98a'); ctx.save(); ctx.translate(262, 150); ctx.scale(2.6, 2.6); DRAW.sign({ s: 'しずかに！' }); ctx.restore(); trio(70, 150); bubbleSay(112, 84, '？'); },
-  s1(t) { drawBG('ark', clock * 30, { storm: 1 }); ctx.save(); ctx.translate(150, 130); ctx.rotate(-0.12 + Math.sin(clock * 2) * 0.05); ctx.scale(0.6, 0.6); drawArk(-120, 0, 250, true); ctx.restore(); ctx.save(); ctx.translate(320, 64); ctx.scale(1.4, 1.4); cloudBoss(0, 0, 'tired'); ctx.restore(); const u = Math.min(1, t / 3.5); ctx.fillStyle = '#1c5b8c'; ctx.beginPath(); ctx.moveTo(-20, VH); ctx.quadraticCurveTo(-20 + u * 130, 190 - u * 190, 60 + u * 170, 60 - u * 10); ctx.quadraticCurveTo(20 + u * 150, 96, 130 + u * 170, VH); ctx.fill(); ctx.strokeStyle = '#d5f3ff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-20 + u * 60, 150 - u * 90); ctx.quadraticCurveTo(30 + u * 100, 60 - u * 40, 60 + u * 170, 60 - u * 10); ctx.stroke(); },
+  s1(t) { drawBG('ark', clock * 30, { storm: 1 }); ctx.save(); ctx.translate(150, 130); ctx.rotate(-0.12 + Math.sin(clock * 2) * 0.05); ctx.scale(0.6, 0.6); drawArk(-120, 0, 250, true); ctx.restore(); ctx.save(); ctx.translate(320, 64); ctx.scale(1.4, 1.4); cloudBoss(0, 0, 'tired'); ctx.restore(); const u = Math.min(1, t / 3.5); ctx.fillStyle = '#1c5b8c'; ctx.beginPath(); ctx.moveTo(-20 + bgX, VH + 20); ctx.quadraticCurveTo(-20 + u * 130, 190 - u * 190, 60 + u * 170, 60 - u * 10); ctx.quadraticCurveTo(20 + u * 150, 96, 130 + u * 170, VH); ctx.fill(); ctx.strokeStyle = '#d5f3ff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-20 + u * 60, 150 - u * 90); ctx.quadraticCurveTo(30 + u * 100, 60 - u * 40, 60 + u * 170, 60 - u * 10); ctx.stroke(); },
   s2() { drawBG('sea', clock * 6); ground('#143a63', '#5fd6c4'); bell(262, 148); bell(338, 148); trio(70, 146, 3); },
   w1() { drawBG('white', clock * 10); ground('#8480b3', '#fff'); CHARS.forEach((c, i) => { const x = 110 + i * 88, y = 92 + Math.sin(clock * 1.5 + i * 2) * 10; ctx.save(); ctx.translate(x, y + 18); ctx.rotate(i === 1 ? Math.PI : 0); if (i === 1) ctx.translate(0, 34); ctx.scale(2.2, 2.2); drawChar(c, 0); ctx.restore(); ctx.fillStyle = 'rgba(200,240,255,.22)'; circ(x, y, 34); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, 34, 0, TAU); ctx.stroke(); ctx.fillStyle = '#fff'; oval(x - 14, y - 18, 6, 3, -0.7); }); },
   w2(t) { drawBG('white', 40); ground('#8480b3', '#fff'); mirror(292); ctx.save(); ctx.translate(292, 142); ctx.scale(-3, 3); shadowChar(CHARS[charIdx], Math.sin(clock * 6) * 2); ctx.restore(); ctx.save(); ctx.translate(120, 150); ctx.scale(3, 3); drawChar(CHARS[charIdx], Math.sin(clock * 6) * 2); ctx.restore(); },
   t1(t) { drawBG('white', 40); ground('#8480b3', '#fff'); mirror(200); ctx.globalAlpha = Math.max(0.12, 1 - t / 4); ctx.save(); ctx.translate(200, 142); ctx.scale(3.4, 3.4); shadowChar(CHARS[charIdx], 0); ctx.fillStyle = '#6a45a8'; rr(2.6, -13.4, 1.6, 5, 0.8); circ(3.4, -8, 2); ctx.restore(); ctx.globalAlpha = 1; bubbleSay(278, 74, 'しーっ'); },
-  t2(t) { drawBG('tower', 0, { up: 0.5, cy: 400 - t * 24 }); box('#4a2f66', 0, 150, 130, 90); box('#ffcf8a', 0, 150, 130, 4); trio(24, 152, 3, 1.9); for (let i = 0; i < 4; i++) { ctx.fillStyle = '#ffe3b8'; rr(170 + i * 54, 126 - i * 30, 44, 7, 3.5); } ctx.fillStyle = '#0c0620'; ctx.beginPath(); ctx.moveTo(0, VH); const y = 200 - Math.min(26, t * 9); for (let x = 0; x <= VW; x += 8) ctx.lineTo(x, y + Math.sin(x / 22 + clock * 3) * 7); ctx.lineTo(VW, VH); ctx.fill(); },
+  t2(t) { drawBG('tower', 0, { up: 0.5, cy: 400 - t * 24 }); box('#4a2f66', bgX, 150, 130 - bgX, 110); box('#ffcf8a', bgX, 150, 130 - bgX, 4); trio(24, 152, 3, 1.9); for (let i = 0; i < 4; i++) { ctx.fillStyle = '#ffe3b8'; rr(170 + i * 54, 126 - i * 30, 44, 7, 3.5); } ctx.fillStyle = '#0c0620'; ctx.beginPath(); ctx.moveTo(bgX, VH + 20); const y = 200 - Math.min(26, t * 9); for (let x = bgX; x <= bgX + VW + 8; x += 8) ctx.lineTo(x, y + Math.sin(x / 22 + clock * 3) * 7); ctx.lineTo(bgX + VW + 8, VH + 20); ctx.fill(); },
   k0() { drawBG('tower', 0, { up: 0.95 }); ground('#4a2f66', '#ffcf8a'); ctx.save(); ctx.translate(286, 112); ctx.scale(1.4, 1.4); singerBoss('idle', -1); ctx.fillStyle = '#5fb52e'; rr(-15, 6, 18, 8, 4); ctx.restore(); trio(60, 150, 2); bubbleSay(112, 84, '大王？'); },
   k1() { drawBG('king'); ground('#1d1238', '#a26be0'); ctx.fillStyle = '#0d0824'; rr(214, 20, 130, 150, 12); ctx.fillStyle = '#3a2466'; ctx.fillRect(232, 58, 94, 90); ctx.beginPath(); ctx.arc(279, 58, 47, Math.PI, 0); ctx.fill(); line(2, '#0d0824', 279, 12, 279, 148); ctx.fillStyle = '#ffd45a'; circ(271, 100, 3); circ(287, 100, 3); ctx.save(); ctx.translate(279, 100); ctx.rotate(Math.sin(clock * 1.5) * 0.05); ctx.fillStyle = '#fff3d6'; rr(-36, -34, 72, 22, 4); ctx.font = '800 14px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#5a3a8a'; ctx.fillText('おやすみ中', 0, -18); ctx.restore(); trio(60, 150); },
   k2(t) { drawBG('king'); ground('#1d1238', '#a26be0'); ctx.save(); ctx.translate(290, 150); ctx.scale(1.9, 1.9); kingBoss('idle', -1); ctx.restore(); ctx.font = '700 8px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; bubbleSay(178, 52, 'はいってくるなー…（小声）'); trio(30, 150); },
@@ -1040,8 +1064,8 @@ const SCENE = {
 };
 function mirror(x) { ctx.fillStyle = '#ffd45a'; oval(x, 84, 50, 70); ctx.fillStyle = '#4b4a86'; oval(x, 84, 43, 63); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.save(); ctx.translate(x - 14, 60); ctx.rotate(0.5); ctx.fillRect(-4, -30, 8, 70); ctx.fillRect(9, -30, 3, 70); ctx.restore(); }
 function drawScene() {
-  if (!story) return; const s = story; box('#0b1026', 0, 0, VW, VH); ctx.save(); ctx.translate(0, -20); if (shake > 0) ctx.translate(Math.sin(clock * 91) * shake * 0.7, Math.cos(clock * 77) * shake * 0.6);
-  SCENE[s.list[s.i][0]](s.t); ctx.restore(); const a = Math.max(0, 1 - s.t * 3); if (a) shadeAll(a); if (flash > 0) { ctx.globalAlpha = Math.min(0.85, flash); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
+  if (!story) return; const s = story; box('#0b1026', 0, 0, VW, VH); ctx.save(); ctx.translate(OX, -20); bgX = -OX; if (shake > 0) ctx.translate(Math.sin(clock * 91) * shake * 0.7, Math.cos(clock * 77) * shake * 0.6);
+  SCENE[s.list[s.i][0]](s.t); bgX = 0; ctx.restore(); const a = Math.max(0, 1 - s.t * 3); if (a) shadeAll(a); if (flash > 0) { ctx.globalAlpha = Math.min(0.85, flash); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
 }
 
 // ---------- 画面の切り替え ----------
@@ -1123,6 +1147,14 @@ function showResult() {
   } else if (r.win && !last) { subs.push(subBtn('もう一回', again)); setPanel(nodes, 'つぎのステージへ', () => { sel = n + 1; start(); }, subs); }
   else setPanel(nodes, 'もう一回', again, subs);
   panel.classList.add('res'); panel.append(AORINGO.links('run'));
+}
+// iPhone 用の案内：ホーム画面に置くと、上下のバーが消えて画面いっぱいになる
+function showGuide() {
+  pause(); const g = $('guide'), r = recOf(playerName), ol = el('ol');
+  try { history.replaceState(null, '', '#t=' + encodeURIComponent(JSON.stringify({ n: playerName, c: CHARS[charIdx].id, o: sv.open, e: sv.end ? 1 : 0, s: r.s, g: r.g }))); } catch (e) { /* 引き継げなくても開ける */ }
+  for (const t of ['Safariの共有ボタン（四角に上向きの矢印）を押します。見えない時は「…」の中にあります。', '「ホーム画面に追加」をえらび、「追加」を押します。', 'ホーム画面にできた青りんごの絵から開いて、スマホを横向きにします。']) ol.append(el('li', t));
+  const b = el('button', 'とじる'); b.type = 'button'; b.addEventListener('click', () => { g.className = ''; });
+  const box = el('div'); box.append(el('h2', 'iPhoneで画面いっぱいに遊ぶには'), ol, el('p', '名前とクリアしたステージは、そのまま引きつぎます。'), b); g.replaceChildren(box); g.className = 'on';
 }
 function needName() {   // 順位表で見分けがつくように、名前を入れてもらう
   if (!homeApi || playerName) return false;
