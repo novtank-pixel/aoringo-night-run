@@ -439,7 +439,7 @@ function endGame(win) {
   const opened = win && S.n + 2 > sv.open && S.n + 1 < WORLD.STAGES.length; if (opened) sv.open = S.n + 2;
   if (win && S.n === WORLD.STAGES.length - 1) sv.end = true;
   writeSave();
-  result = { win, ...f, best: Math.max(prev, S.score), isNew: isNew && S.score > 0, opened, total: totalOf(name) };
+  result = { win, first: win && !prev, ...f, best: Math.max(prev, S.score), isNew: isNew && S.score > 0, opened, total: totalOf(name) };
   if (isNew) {
     const rec = { name, score: result.total, char: CHARS[charIdx].id, golds: sum(mine.g), apples: S.apples, time: Math.floor(S.time), at: new Date().toISOString(), dev: DEV, v: VER };
     localSave(rec); dbSubmit(rec);
@@ -470,7 +470,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 13;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 14;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
@@ -1119,6 +1119,7 @@ function stageInfo() {
   p.textContent = 'ステージ' + (sel + 1) + '　' + (b ? '最高 ' + fmt(b) + ' 点　金 ' + (r.g[sel] || 0) + '/3' : 'まだ記録なし') + '　合計 ' + fmt(sum(r.s)) + ' 点';
 }
 function showTitle() {
+  AOTALK.stop();
   state = 'title'; stage.classList.remove('play'); story = null; S = null; sel = Math.min(sel, sv.open - 1); setSong('park');
   const row = el('div', null, 'row2');
   row.append(charRow(), nameBox());
@@ -1146,6 +1147,7 @@ function showResult() {
     const from = { ...S.spawn, id: S.ck }, time = S.time; subs.push(subBtn('最初から', again)); setPanel(nodes, '旗からつづける', () => { initAudio(); go2(n, from, time); }, subs);
   } else if (r.win && !last) { subs.push(subBtn('もう一回', again)); setPanel(nodes, 'つぎのステージへ', () => { sel = n + 1; start(); }, subs); }
   else setPanel(nodes, 'もう一回', again, subs);
+  if (!r.win) panel.insertBefore(AOTALK.mini(AOSERIFU.runOver(charIdx)), panel.children[2]);
   panel.classList.add('res'); panel.append(AORINGO.links('run'));
 }
 // iPhone 用の案内：ホーム画面に置くと、上下のバーが消えて画面いっぱいになる
@@ -1189,7 +1191,8 @@ function fxStep(d) {
   if (S && S.dead >= 0 && S.dead < 1.6 && Math.random() < d * 9) { const b = S.boss, x = b.x + (Math.random() - 0.5) * 60, y = b.y + (Math.random() - 0.5) * 50; puff(x, y, RAINBOW, 12, 110, { life: 0.6 }); ring(x, y, '#fff', 26); sfx.boom(); shk(5); }
   if (state === 'clear' || state === 'over') {
     endT += d; if (state === 'clear') { fwT -= d; if (fwT <= 0 && endT < 6) { fwT = 0.32; firework(); } }
-    if (!shown && endT > (state === 'clear' ? 1.7 : 1.1)) { shown = true; if (state === 'clear' && S.n === WORLD.STAGES.length - 1) { const keep = S; showStory(6, () => { S = keep; state = 'clear'; endT = 9; showResult(); }); } else showResult(); }
+    if (!shown && endT > (state === 'clear' ? 1.7 : 1.1)) { shown = true; const mine = S, chat = () => AOTALK.play({ lines: result.first ? AOSERIFU.run(mine.n) : [AOSERIFU.runAgain(charIdx)], sky: mine.n === 5 ? 'park' : WORLD.STAGES[mine.n].theme, snd: (f, d, v, delay, type, to) => beep(f, to || f, d, type || 'sine', v, delay || 0), done: () => { if (S === mine && state === 'clear') showResult(); } });
+      if (state === 'clear' && S.n === WORLD.STAGES.length - 1) showStory(6, () => { S = mine; state = 'clear'; endT = 9; chat(); }); else if (state === 'clear') chat(); else showResult(); }
   }
 }
 function tick() {
