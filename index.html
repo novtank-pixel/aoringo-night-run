@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="あおりんご">
 <meta name="theme-color" content="#0b1026">
-<link rel="apple-touch-icon" href="icon.png?v=17">
-<link rel="icon" href="icon.png?v=17">
+<link rel="apple-touch-icon" href="icon.png?v=18">
+<link rel="icon" href="icon.png?v=18">
 <meta name="robots" content="noindex,nofollow">
 <title>あおりんごナイトラン</title>
 <meta name="claude:search" content="スマホで遊ぶ横スクロールのアクションゲーム。左右移動・ダッシュ・ジャンプで夜の遊園地を進み、青りんごを集め、敵を踏んでスコアを競う。画面下の十字ボタンと丸ボタン、またはキーボードで操作する。プラットフォーマー、ジャンプアクション。">
-<link rel="preload" href="moji.woff?v=17" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="moji.woff?v=18" as="font" type="font/woff" crossorigin>
 <style>
-@font-face{font-family:"Kaisei Decol";src:url("moji.woff?v=17") format("woff");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Kaisei Decol";src:url("moji.woff?v=18") format("woff");font-weight:100 900;font-display:swap}
 :root{--bs:min(84px,21vw)}
 html,body{margin:0;height:100%;background:#0b1026;overflow:hidden;overscroll-behavior:none;touch-action:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
@@ -103,12 +103,6 @@ canvas{display:block;width:100%;height:100%}
   #panel .newst{color:#b8f27a;font-weight:800;animation:pop .6s}
   @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}}
   @media (orientation:landscape){#stage:not(.play)~#controls{visibility:hidden}}
-  #overlay.story{background:none;align-items:flex-end;cursor:pointer}
-  #panel.story{width:94%;max-width:37.6em;box-sizing:border-box;margin-bottom:.4em;padding:.6em 1.2em .7em;border-radius:1.1em;background:rgba(8,10,36,.88);border:.15em solid rgba(255,255,255,.35);text-align:left}
-  #panel.story p{margin:0;font-size:1.34em;font-weight:700;line-height:1.55;min-height:3.1em}
-  #panel.story .btnrow{justify-content:flex-end;margin-top:.1em}
-  #panel.story #go{font-size:1.35em}#panel.story button.sub{font-size:1em}
-  #panel.story .ver{align-self:center;margin-right:auto;order:-1;font-size:1em}
   .namebox input.need{outline:3px solid #ff6b8b;animation:need .5s 2}
   @keyframes need{50%{transform:translateX(4px)}}
   .btnrow .ver{font-size:.7em;opacity:.75;align-self:flex-end;white-space:nowrap}
@@ -179,11 +173,13 @@ canvas{display:block;width:100%;height:100%}
     <div id="btns"><div class="btn" id="bB">ダッシュ</div><div class="btn" id="bA">ジャンプ</div></div>
   </div>
 </div>
-<script src="ranking.js?v=17"></script>
-<script src="world.js?v=17"></script>
-<script src="serifu.js?v=17"></script>
-<script src="talk.js?v=17"></script>
-<script src="show.js?v=17"></script>
-<script src="game.js?v=17"></script>
+<script src="ranking.js?v=18"></script>
+<script src="world.js?v=18"></script>
+<script src="serifu.js?v=18"></script>
+<script src="talk.js?v=18"></script>
+<script src="show.js?v=18"></script>
+<script src="films.js?v=18"></script>
+<script src="movie.js?v=18"></script>
+<script src="game.js?v=18"></script>
 </body>
 </html>

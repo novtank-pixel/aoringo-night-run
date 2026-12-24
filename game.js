@@ -229,7 +229,7 @@ function musicTick() {
     if (mNext < now) mNext = now + 0.06;
     while (mNext < now + 0.3) { songStep(band, mStep, mNext); mStep = (mStep + 1) % song.len; mNext += song.e8 * (S && S.h.star > 0 && state === 'play' ? 0.8 : 1); }   // 無敵の間は曲が速くなる
     const quiet = S && S.dark > 0 && state === 'play';
-    band.main.gain.setTargetAtTime(partyDone ? 0 : quiet ? 0.06 : state === 'play' ? 0.9 : state === 'story' ? 0.6 : 0.4, now, 0.15);   // メニューでは小さく。大王が明かりを消すと音も消える
+    band.main.gain.setTargetAtTime(partyDone || AOFILM.playing ? 0 : quiet ? 0.06 : state === 'play' ? 0.9 : 0.4, now, 0.15);   // メニューでは小さく。大王が明かりを消すと音も消える
   } catch (e) { /* 曲が鳴らせなくても遊べる */ }
 }
 function startMusic() {
@@ -477,7 +477,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 17;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 18;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
@@ -508,12 +508,12 @@ async function netPost(rec) {
 let netBusy = false, netAgain = false, refreshAt = 0;
 async function checkUpdate() {   // 新しい版が置かれていたら、遊んでいない時に自動で読み込み直す（同じ版には1回だけ）
   try {
-    if (document.hidden || state === 'play' || AORINGO.isOpen()) return;
+    if (document.hidden || state === 'play' || AOFILM.on || AORINGO.isOpen()) return;
     const r = await withTimeout(fetch('ver.txt?t=' + Date.now()), 10000);
     if (!r.ok) return;
     const v = parseInt(await r.text(), 10);
     if (!(v > VER) || sessionStorage.getItem('aoringo_upd') === String(v)) return;
-    if (document.hidden || state === 'play' || AORINGO.isOpen()) return;
+    if (document.hidden || state === 'play' || AOFILM.on || AORINGO.isOpen()) return;
     const a = document.activeElement;
     if (a && a.tagName === 'INPUT') return;   // 名前を打っている最中は待つ
     sessionStorage.setItem('aoringo_upd', String(v));
@@ -712,7 +712,7 @@ const BG = {
     tile(cam, 0.3, 340, x => { ctx.fillStyle = dawn ? '#5a3a78' : '#0d0824'; ctx.fillRect(x + 60, 120, 190, 100); [[60, 84], [110, 62], [160, 40], [206, 66], [240, 92]].forEach(([a, y]) => { ctx.fillRect(x + a - 10, y, 20, 140); poly(x + a - 14, y, x + a, y - 34, x + a + 14, y); }); ctx.fillStyle = dawn ? '#ffe9a8' : '#6b2f7a'; [[60, 100], [110, 84], [160, 64], [206, 88], [240, 112]].forEach(([a, y]) => rr(x + a - 2, y, 4, 9, 2)); });
   },
 };
-const drawBG = (t, cam = 0, o = {}) => { ctx.save(); ctx.translate(bgX, 0); BG[t](cam, o); if (state === 'story' && t === 'ark') box('#12305c', 0, VH, VW, 20); ctx.restore(); };
+const drawBG = (t, cam = 0, o = {}) => { ctx.save(); ctx.translate(bgX, 0); BG[t](cam, o); ctx.restore(); };
 
 // ---------- 床や箱 ----------
 const SKIN = {   // 地面の色：[中, 縁, 縁の影]
@@ -974,7 +974,7 @@ function render() {
 }
 function paint() {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  if (state === 'story') { drawScene(); return; }
+  if (state === 'story') return;   // ムービーは movie.js が描く
   if (!S || state === 'title') return;   // はじめの画面は show.js が描く
   const done = S.dead >= 0 || state === 'clear';
   drawBG(S.theme, S.cam, { wind: S.wind, storm: S.boss && S.n === 1 && !done ? 1 : 0, cy: S.cy, up: 1 - S.cy / Math.max(1, S.rows * T - VH), dawn: S.n === 5 && done ? 1 : 0 });
@@ -1087,32 +1087,13 @@ function partyOff() { if (!partyOn) return; partyOn = false; partyDone = null; $
 $('skip').addEventListener('click', partySkip);
 
 // ---------- 物語 ----------
-// [絵の名前, 文]。i 番目のステージの前に STORY[i] を見せる。最後は STORY[6]
-const STORY = [
-  [['p1', 'ここは、夜だけ開くひみつの遊園地。\nりんごの3人は、今夜も遊びに来ました。'], ['p2', 'ところが、明かりがひとつ、またひとつ消えていきます。\nいつもの音楽も、聞こえなくなりました。'], ['p3', '「影の大王のしわざだ！」\n3人は、明かりと音を取りもどす旅に出ました。']],
-  [['a1', '観覧車のてっぺんから、海が見えました。\n星くずでできた箱舟が、もうすぐ港を出るそうです。'], ['a2', '港の立て札には、大きく「しずかに！」。\nいったい、だれが書いたのでしょう。']],
-  [['s1', '「大きな音を出すなって、大王に言われてるんだ…」\n雲がしょんぼりした、そのとき。大波が箱舟をのみこみました。'], ['s2', '海の底には、明かりの消えた都。\n町じゅうの鐘に、ふわふわの布が巻いてありました。']],
-  [['w1', '大きな泡に乗って、着いたのはまっ白な大広間。\nここでは、床と天井がときどき入れかわります。'], ['w2', 'おくの鏡の中で、だれかがこちらを見ています。\n…あれ？　自分と、おなじ動き？']],
-  [['t1', '鏡の影は、人さし指を口に当てて消えました。\n「しーっ」'], ['t2', '残る道は「ことばの塔」。みんなが飲みこんだ言葉が、\n積み上がってできた塔です。てっぺんから、歌声が聞こえます。']],
-  [['k0', '「いいよ、もっと…って、しまった！　大きな声は\n大王に止められてたんだった」　歌い手は口をおさえました。'], ['k1', '塔のてっぺん、雲の上のまっ黒なお城。\n扉に、小さな札が下がっています。「おやすみ中」'], ['k2', '「入ってくるなー！」\n影の大王が、なぜか小さな声でどなりました。']],
-  [['e1', '大王の黒いマントが、はらりと落ちました。\n中から出てきたのは…目の下にくまのある、お父さん？'], ['e2', '「たのむ、静かにしてくれ。三日三晩泣いて、\nいま、やっと寝たところなんだ…」'], ['e3', '3人は、世界でいちばん小さな声で子守歌を歌いました。\n明かりが、ひとつずつ戻ってきます。'],
-    ['e4', 'ドーーーン！！\nうっかり、お祝いの花火が上がりました。「あっ」'], ['e5', '赤ちゃんは目を開けて…きゃっきゃと笑いました。\nどうやら、静かすぎて眠れなかったようです。'], ['e6', '大王は、その場で三日ぶりに眠りました。\nそのいびきが、遊園地でいちばん大きな音でした。'], ['e6', 'おしまい\n（どのステージも、いつでも遊べます）']],
-];
-let story = null;   // {list, i, t, then}
-function showStory(k, then) { partyOff(); story = { list: STORY[k], i: 0, t: 0, then, boom: false }; state = 'story'; stage.classList.remove('play'); setSong(k === 6 ? 'lull' : k === 0 ? 'park' : WORLD.STAGES[k].theme); storyPage(); }
-function storyPage() {
-  const s = story; s.t = 0; s.boom = false; const [, text] = s.list[s.i], p = el('p'); text.split('\n').forEach((l, i) => { if (i) p.append(el('br')); p.append(l); });
-  const go = el('button', s.i === s.list.length - 1 ? (s.list === STORY[6] ? 'おわり' : 'はじめる') : 'つぎへ'), skip = el('button', 'とばす', 'sub'), row = el('div', null, 'btnrow'); go.id = 'go';
-  go.addEventListener('click', e => { e.stopPropagation(); storyNext(); }); skip.type = 'button'; skip.addEventListener('click', e => { e.stopPropagation(); storyEnd(); });
-  row.append(skip, el('span', (s.i + 1) + '/' + s.list.length, 'ver'), go); panel.replaceChildren(p, row); panel.className = 'story'; overlay.className = 'story';
+// ムービーは movie.js・films.js（3つのゲーム共通）。n 番目のステージの前に run0〜run5、最後のステージのあとに run6
+const filmOpen = id => id === 'run6' ? !!sv.end : +id.slice(3) < sv.open;
+function film(id, then) {
+  partyOff(); initAudio(); startMusic(); const keep = state, back = overlay.className; if (then) { state = 'story'; stage.classList.remove('play'); overlay.className = 'hide'; }
+  AOFILM.play({ id, ac, sound: soundMode !== 2, music: soundMode === 0, done: () => { if (then) then(); else { state = keep; overlay.className = back; } } });
 }
-function storyNext() { initAudio(); startMusic(); sfx.page(); if (++story.i < story.list.length) storyPage(); else storyEnd(); }
-function storyEnd() { const f = story.then; story = null; f(); }
-overlay.addEventListener('click', e => { if (state === 'story' && !(e.target.closest && e.target.closest('button'))) storyNext(); });   // ボタン以外の場所を押しても進む
 
-const trio = (x, y, hop = 0, k = 2.2) => CHARS.forEach((c, i) => { ctx.save(); ctx.translate(x + i * 17 * k, y - Math.abs(Math.sin(clock * 5 + i)) * hop); ctx.scale(k, k); drawChar(c, 0); ctx.restore(); });
-const ground = (c, e, y = 148) => { box(c, bgX, y, VW, VH + 20 - y); box(e, bgX, y, VW, 4); };
-const bubbleSay = (x, y, s, col = '#fff') => { ctx.font = '800 13px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; const w = ctx.measureText(s).width + 18; ctx.fillStyle = col; rr(x - w / 2, y - 14, w, 22, 10); poly(x - 5, y + 7, x + 5, y + 7, x - 2, y + 15); ctx.textAlign = 'center'; ctx.fillStyle = '#2a1f4a'; ctx.fillText(s, x, y + 2); };
 function papa(x, y, mode, k = 2.4) {   // 大王の正体：ねぶそくのお父さん
   ctx.save(); ctx.translate(x, y); if (mode === 'sleep') { ctx.translate(-10, -9); ctx.rotate(-1.45); ctx.translate(0, 14); } ctx.scale(k, k);
   ctx.fillStyle = '#8fb4e8'; rr(-6, -13, 12, 12, 3); ctx.fillStyle = '#fff'; for (let i = -1; i < 2; i++) ctx.fillRect(i * 4 - 0.5, -13, 1, 12); ctx.fillStyle = '#6b5a4a'; ctx.fillRect(-5, -2, 4, 2.4); ctx.fillRect(1, -2, 4, 2.4);
@@ -1125,36 +1106,6 @@ function cradle(x, y, awake) {
   const r = Math.sin(clock * 1.6) * 0.07; ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.strokeStyle = '#b98450'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -26, 28, 0.5, Math.PI - 0.5); ctx.stroke(); ctx.fillStyle = '#d9a066'; ctx.beginPath(); ctx.moveTo(-26, -26); ctx.lineTo(26, -26); ctx.quadraticCurveTo(20, -6, 12, -6); ctx.lineTo(-12, -6); ctx.quadraticCurveTo(-20, -6, -26, -26); ctx.fill();
   drawApple(0, -31, 9, '#c9f29a', '#f2ffdf'); ctx.fillStyle = '#ff9db0'; circ(-6, -29, 1.6); circ(6, -29, 1.6); if (awake) { ctx.fillStyle = '#1d2a1d'; circ(-3, -32, 1.4); circ(3, -32, 1.4); ctx.fillStyle = '#c0394f'; ctx.beginPath(); ctx.arc(0, -29.5, 2.8, 0, Math.PI); ctx.fill(); } else { ctx.strokeStyle = '#1d2a1d'; ctx.lineWidth = 0.9; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 3, -32, 1.6, 0.2, Math.PI - 0.2); ctx.stroke(); } }
   ctx.fillStyle = '#fff3d6'; rr(-22, -25, 44, 9, 4); ctx.fillStyle = '#8fd3ff'; for (let i = 0; i < 4; i++) circ(-15 + i * 10, -20.5, 1.6); ctx.restore();
-}
-const bell = (x, y) => { ctx.fillStyle = '#c99a3a'; ctx.beginPath(); ctx.moveTo(x - 22, y); ctx.quadraticCurveTo(x - 18, y - 42, x, y - 44); ctx.quadraticCurveTo(x + 18, y - 42, x + 22, y); ctx.fill(); ctx.fillStyle = '#f4d3e2'; rr(x - 25, y - 24, 50, 18, 8); rr(x - 20, y - 36, 40, 12, 6); ctx.fillStyle = '#ff8fb1'; for (let i = 0; i < 5; i++) heart(x - 18 + i * 9, y - 15, 2.4, '#ff8fb1'); };
-const boomAt = (x, y, r, u, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.globalAlpha = Math.max(0, 1 - u); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, p = r * Math.sqrt(u), q = p * 0.7; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q + u * u * 12); ctx.lineTo(x + Math.cos(a) * p, y + Math.sin(a) * p + u * u * 14); ctx.stroke(); } ctx.globalAlpha = 1; };
-const shadeAll = a => { ctx.fillStyle = `rgba(4,3,18,${a})`; ctx.fillRect(bgX, 0, VW, VH + 20); };
-const SCENE = {
-  p1(t) { drawBG('park', clock * 5); ground('#2b2466', '#7ddc8a'); trio(150, 150, 5); },
-  p2(t) { const l = Math.max(0, 1 - t / 2.4); drawBG('park', 60, { lit: l }); shadeAll(0.35 * (1 - l)); ground('#1d1848', '#3f7a58'); trio(150, 150); if (l < 0.3) bubbleSay(196, 86, '？？'); },
-  p3(t) { drawBG('park', 60, { lit: 0 }); shadeAll(0.4); ctx.save(); ctx.translate(286, 170 - Math.min(1, t) * 14); ctx.scale(2.1, 2.1); kingBoss('idle', -1); ctx.restore(); ground('#1d1848', '#3f7a58'); trio(60, 150, 3); },
-  a1(t) { drawBG('ark', clock * 8, { wind: 0 }); ctx.save(); ctx.translate(40, Math.sin(clock * 1.2) * 3); ctx.scale(0.8, 0.8); drawArk(110, 158, 260, true); ctx.restore(); ctx.fillStyle = '#2a2f63'; poly(bgX, 120, 96, 132, 96, 260, bgX, 260); trio(8, 128, 2, 1.7); },
-  a2() { drawBG('ark', 30); ground('#2a2f63', '#e2c98a'); ctx.save(); ctx.translate(262, 150); ctx.scale(2.6, 2.6); DRAW.sign({ s: 'しずかに！' }); ctx.restore(); trio(70, 150); bubbleSay(112, 84, '？'); },
-  s1(t) { drawBG('ark', clock * 30, { storm: 1 }); ctx.save(); ctx.translate(150, 130); ctx.rotate(-0.12 + Math.sin(clock * 2) * 0.05); ctx.scale(0.6, 0.6); drawArk(-120, 0, 250, true); ctx.restore(); ctx.save(); ctx.translate(320, 64); ctx.scale(1.4, 1.4); cloudBoss(0, 0, 'tired'); ctx.restore(); const u = Math.min(1, t / 3.5); ctx.fillStyle = '#1c5b8c'; ctx.beginPath(); ctx.moveTo(-20 + bgX, VH + 20); ctx.quadraticCurveTo(-20 + u * 130, 190 - u * 190, 60 + u * 170, 60 - u * 10); ctx.quadraticCurveTo(20 + u * 150, 96, 130 + u * 170, VH); ctx.fill(); ctx.strokeStyle = '#d5f3ff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-20 + u * 60, 150 - u * 90); ctx.quadraticCurveTo(30 + u * 100, 60 - u * 40, 60 + u * 170, 60 - u * 10); ctx.stroke(); },
-  s2() { drawBG('sea', clock * 6); ground('#143a63', '#5fd6c4'); bell(262, 148); bell(338, 148); trio(70, 146, 3); },
-  w1() { drawBG('white', clock * 10); ground('#8480b3', '#fff'); CHARS.forEach((c, i) => { const x = 110 + i * 88, y = 92 + Math.sin(clock * 1.5 + i * 2) * 10; ctx.save(); ctx.translate(x, y + 18); ctx.rotate(i === 1 ? Math.PI : 0); if (i === 1) ctx.translate(0, 34); ctx.scale(2.2, 2.2); drawChar(c, 0); ctx.restore(); ctx.fillStyle = 'rgba(200,240,255,.22)'; circ(x, y, 34); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, 34, 0, TAU); ctx.stroke(); ctx.fillStyle = '#fff'; oval(x - 14, y - 18, 6, 3, -0.7); }); },
-  w2(t) { drawBG('white', 40); ground('#8480b3', '#fff'); mirror(292); ctx.save(); ctx.translate(292, 142); ctx.scale(-3, 3); shadowChar(CHARS[charIdx], Math.sin(clock * 6) * 2); ctx.restore(); ctx.save(); ctx.translate(120, 150); ctx.scale(3, 3); drawChar(CHARS[charIdx], Math.sin(clock * 6) * 2); ctx.restore(); },
-  t1(t) { drawBG('white', 40); ground('#8480b3', '#fff'); mirror(200); ctx.globalAlpha = Math.max(0.12, 1 - t / 4); ctx.save(); ctx.translate(200, 142); ctx.scale(3.4, 3.4); shadowChar(CHARS[charIdx], 0); ctx.fillStyle = '#6a45a8'; rr(2.6, -13.4, 1.6, 5, 0.8); circ(3.4, -8, 2); ctx.restore(); ctx.globalAlpha = 1; bubbleSay(278, 74, 'しーっ'); },
-  t2(t) { drawBG('tower', 0, { up: 0.5, cy: 400 - t * 24 }); box('#4a2f66', bgX, 150, 130 - bgX, 110); box('#ffcf8a', bgX, 150, 130 - bgX, 4); trio(24, 152, 3, 1.9); for (let i = 0; i < 4; i++) { ctx.fillStyle = '#ffe3b8'; rr(170 + i * 54, 126 - i * 30, 44, 7, 3.5); } ctx.fillStyle = '#0c0620'; ctx.beginPath(); ctx.moveTo(bgX, VH + 20); const y = 200 - Math.min(26, t * 9); for (let x = bgX; x <= bgX + VW + 8; x += 8) ctx.lineTo(x, y + Math.sin(x / 22 + clock * 3) * 7); ctx.lineTo(bgX + VW + 8, VH + 20); ctx.fill(); },
-  k0() { drawBG('tower', 0, { up: 0.95 }); ground('#4a2f66', '#ffcf8a'); ctx.save(); ctx.translate(286, 112); ctx.scale(1.4, 1.4); singerBoss('idle', -1); ctx.fillStyle = '#5fb52e'; rr(-15, 6, 18, 8, 4); ctx.restore(); trio(60, 150, 2); bubbleSay(112, 84, '大王？'); },
-  k1() { drawBG('king'); ground('#1d1238', '#a26be0'); ctx.fillStyle = '#0d0824'; rr(214, 20, 130, 150, 12); ctx.fillStyle = '#3a2466'; ctx.fillRect(232, 58, 94, 90); ctx.beginPath(); ctx.arc(279, 58, 47, Math.PI, 0); ctx.fill(); line(2, '#0d0824', 279, 12, 279, 148); ctx.fillStyle = '#ffd45a'; circ(271, 100, 3); circ(287, 100, 3); ctx.save(); ctx.translate(279, 100); ctx.rotate(Math.sin(clock * 1.5) * 0.05); ctx.fillStyle = '#fff3d6'; rr(-36, -34, 72, 22, 4); ctx.font = '800 14px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#5a3a8a'; ctx.fillText('おやすみ中', 0, -18); ctx.restore(); trio(60, 150); },
-  k2(t) { drawBG('king'); ground('#1d1238', '#a26be0'); ctx.save(); ctx.translate(290, 150); ctx.scale(1.9, 1.9); kingBoss('idle', -1); ctx.restore(); ctx.font = '700 8px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; bubbleSay(178, 52, 'はいってくるなー…（小声）'); trio(30, 150); },
-  e1(t) { drawBG('king', 0, { dawn: 0 }); ground('#1d1238', '#a26be0'); papa(260, 150, t > 1.4 ? 'tired' : 'shock'); const u = Math.min(1, t / 1.4); ctx.save(); ctx.translate(260 + u * 62, 150); ctx.rotate(u * 0.5); ctx.globalAlpha = 1 - u * 0.15; ctx.scale(1.3, 1.3 - u * 1.02); if (u < 1) kingBoss('idle', -1); else { ctx.fillStyle = '#170d2e'; ctx.beginPath(); ctx.ellipse(0, -10, 34, 22, 0, 0, TAU); ctx.fill(); } ctx.restore(); ctx.globalAlpha = 1; trio(60, 150); if (t > 1.6) bubbleSay(108, 84, 'えっ'); },
-  e2(t) { drawBG('king', 0, { dawn: 0 }); ground('#1d1238', '#a26be0'); cradle(320, 150, false); txt('すぅ…', 344, 92 + Math.sin(clock * 2) * 3, 11, 'center', '#cfe9ff'); papa(228, 150, 'tired'); trio(50, 150); },
-  e3(t) { const l = Math.min(1, t / 3.5); drawBG('park', 60, { lit: l }); shadeAll(0.3 * (1 - l)); ground('#2b2466', '#7ddc8a'); trio(40, 150, 2); papa(236, 150, 'tired'); cradle(326, 150, false); for (let i = 0; i < 6; i++) { const u = (t * 0.35 + i / 6) % 1; ctx.globalAlpha = Math.sin(u * Math.PI); txt('♪', 90 + i * 16 + u * 100, 100 - u * 50 + Math.sin(i + clock * 2) * 6, 13, 'center', RAINBOW[i % 5]); } ctx.globalAlpha = 1; },
-  e4(t) { drawBG('park', 60); const u = Math.min(1, t / 1.5); if (story && !story.boom && t > 0.15) { story.boom = true; sfx.quake(); sfx.boom(); flashOn(0.9); shk(8); } boomAt(120, 60, 76, u, '#ff8fb1'); boomAt(250, 48, 92, Math.max(0, Math.min(1, u * 1.1 - 0.1)), '#ffe27a'); boomAt(340, 74, 60, Math.max(0, u - 0.05), '#9be15d'); ground('#2b2466', '#7ddc8a'); trio(40, 150); papa(236, 150, 'shock'); cradle(326, 150, false); if (t > 1) bubbleSay(82, 84, 'あっ'); },
-  e5(t) { drawBG('park', clock * 5); [0, 1, 2].forEach(i => { const u = (clock * 0.5 + i / 3) % 1; boomAt(70 + i * 120, 50 + i % 2 * 18, 48, u, RAINBOW[(i + Math.floor(clock * 0.5 + i / 3)) % 5]); }); ground('#2b2466', '#7ddc8a'); trio(40, 150, 7); papa(236, 150, 'shock'); cradle(326, 150, true); bubbleSay(322, 82, 'きゃっきゃっ'); },
-  e6(t) { drawBG('park', clock * 5); [0, 1].forEach(i => { const u = (clock * 0.4 + i / 2) % 1; boomAt(100 + i * 180, 44, 46, u, RAINBOW[(i * 2 + Math.floor(clock * 0.4 + i / 2)) % 5]); }); ground('#2b2466', '#7ddc8a'); trio(26, 150, 6); papa(250, 150, 'sleep'); cradle(338, 150, true); for (let i = 0; i < 3; i++) { const u = (clock * 0.45 + i / 3) % 1; ctx.globalAlpha = Math.sin(u * Math.PI); txt(i % 2 ? 'グォォ' : 'ンガー', 178 - u * 30, 120 - u * 62, 12 + u * 12, 'center', '#ffe27a'); } ctx.globalAlpha = 1; },
-};
-function mirror(x) { ctx.fillStyle = '#ffd45a'; oval(x, 84, 50, 70); ctx.fillStyle = '#4b4a86'; oval(x, 84, 43, 63); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.save(); ctx.translate(x - 14, 60); ctx.rotate(0.5); ctx.fillRect(-4, -30, 8, 70); ctx.fillRect(9, -30, 3, 70); ctx.restore(); }
-function drawScene() {
-  if (!story) return; const s = story; box('#0b1026', 0, 0, VW, VH); ctx.save(); ctx.translate(OX, -20); bgX = -OX; if (shake > 0) ctx.translate(Math.sin(clock * 91) * shake * 0.7, Math.cos(clock * 77) * shake * 0.6);
-  SCENE[s.list[s.i][0]](s.t); bgX = 0; ctx.restore(); const a = Math.max(0, 1 - s.t * 3); if (a) shadeAll(a); if (flash > 0) { ctx.globalAlpha = Math.min(0.85, flash); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
 }
 
 // ---------- 画面の切り替え ----------
@@ -1210,13 +1161,13 @@ function stageInfo() {
   p.textContent = 'ステージ' + (sel + 1) + '　' + (b ? '最高 ' + fmt(b) + ' 点　金 ' + (r.g[sel] || 0) + '/3' : 'まだ記録なし') + '　合計 ' + fmt(sum(r.s)) + ' 点';
 }
 function showTitle() {
-  AOTALK.stop(); partyOff();
-  state = 'title'; stage.classList.remove('play'); story = null; S = null; sel = Math.min(sel, sv.open - 1); setSong('park');
+  AOTALK.stop(); AOFILM.stop(); partyOff();
+  state = 'title'; stage.classList.remove('play'); S = null; sel = Math.min(sel, sv.open - 1); setSong('park');
   const row = el('div', null, 'row2');
   row.append(charRow(), nameBox());
   const top = el('p', topLineText(), 'small tight'), info = el('p', '', 'small tight');
   top.id = 'topline'; info.id = 'stinfo';
-  setPanel([logo('あおりんごナイトラン'), stageRow(), info, row, top], 'スタート', () => start(), [subBtn('ランキング', showRank), subBtn('おはなし', () => { initAudio(); startMusic(); showStory(sel, () => (sel === 5 && sv.end ? showStory(6, showTitle) : showTitle())); })]);
+  setPanel([logo('あおりんごナイトラン'), stageRow(), info, row, top], 'スタート', () => start(), [subBtn('ランキング', showRank), subBtn('ムービー', () => { initAudio(); startMusic(); AOFILM.menu({ game: 'run', open: filmOpen, play: film }); })]);
   panel.classList.add('ttl'); panel.append(AORINGO.links('run')); stageInfo();
   const bg = subBtn('', () => setSound(soundMode === 0 ? 1 : 0)); bg.id = 'bgm'; panel.querySelector('button.sub').before(bg); bgmLabel();   // スタート前にBGMを入り切りする
   if (db || homeApi) dbRefreshSoon();
@@ -1279,7 +1230,7 @@ function needName() {   // 順位表で見分けがつくように、名前を�
 function start() {
   if (needName()) return;
   initAudio(); startMusic(); const n = sel;
-  if (!sv.seen[n]) showStory(n, () => { sv.seen[n] = 1; writeSave(); play(n); }); else play(n);
+  if (!AOFILM.seen('run' + n)) film('run' + n, () => { sv.seen[n] = 1; writeSave(); play(n); }); else play(n);   // はじめてのステージの前にムービー
 }
 function play(n) { initAudio(); startMusic(); go2(n); }
 function go2(n, from, time) { partyOff(); begin(n, from, time); state = 'play'; panel.className = ''; overlay.className = 'hide'; stage.classList.add('play'); }
@@ -1293,7 +1244,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 // ---------- まわす ----------
 let last = 0, accu = 0;
 function fxStep(d) {
-  clock += d; if (story) story.t += d;
+  clock += d;
   if (state === 'pause') return;
   shake = Math.max(0, shake - d * 22 - shake * d * 3); flash = Math.max(0, flash - d * 2.6); squash *= Math.exp(-d * 11); iris = Math.min(1, iris + d * 1.9);
   if (banner && (banner.t += d) > banner.d) banner = null;
@@ -1306,7 +1257,7 @@ function fxStep(d) {
   if (state === 'clear' || state === 'over') {
     endT += d; if (state === 'clear') { fwT -= d; if (fwT <= 0 && endT < 6 && !partyOn) { fwT = 0.32; firework(); } }
     if (!shown && endT > (state === 'clear' ? 1.7 : 1.1)) { shown = true; const mine = S, chat = () => AOTALK.play({ lines: result.first ? AOSERIFU.run(mine.n) : [AOSERIFU.runAgain(charIdx)], sky: mine.n === 5 ? 'park' : WORLD.STAGES[mine.n].theme, snd: (f, d, v, delay, type, to) => beep(f, to || f, d, type || 'sine', v, delay || 0), done: () => { if (S === mine && state === 'clear') showResult(); } });
-      if (state === 'clear' && S.n === WORLD.STAGES.length - 1) showStory(6, () => { S = mine; state = 'clear'; endT = 9; celebrate(chat); }); else if (state === 'clear') celebrate(chat); else showResult(); }
+      if (state === 'clear' && S.n === WORLD.STAGES.length - 1 && !AOFILM.seen('run6')) film('run6', () => { S = mine; state = 'clear'; endT = 9; celebrate(chat); }); else if (state === 'clear') celebrate(chat); else showResult(); }
   }
 }
 function tick() {
@@ -1317,7 +1268,7 @@ function tick() {
 function frame(ts) {
   const now = ts / 1000; let d = now - last; last = now;
   if (d > 0.1) d = 0.1;
-  if (window.__freeze) { requestAnimationFrame(frame); return; }
+  if (window.__freeze || AOFILM.on) { requestAnimationFrame(frame); return; }   // ムービーの間は休む
   accu += d;
   while (accu >= STEP) { if (state === 'play') tick(); accu -= STEP; }
   if (state !== 'title' && AOSHOW.on && !partyOn) showOff();
@@ -1340,9 +1291,8 @@ try {
 
 // 動作確認用（手元で試す時だけ。公開ページには出さない）
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__game = {
-  get S() { return S; }, get state() { return state; }, get sv() { return sv; }, get result() { return result; }, SONGS, STORY,
+  get S() { return S; }, get state() { return state; }, get sv() { return sv; }, get result() { return result; }, SONGS,
   begin(n, from) { go2(n, from); },
-  story(k, i) { showStory(k, showTitle); for (let j = 0; j < i; j++) { story.i++; storyPage(); } story.t = 3; },
   // 自動の遊び手の動き（tools/solve.js の書き出し）を画面で再生する。to=何コマ目まで
   replay(d, to) {
     go2(d.n); let c = 0; const lim = to || 1e9;
