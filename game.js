@@ -31,7 +31,7 @@ const CHARS = [
 let charIdx = 0;
 try { charIdx = Math.max(0, CHARS.findIndex(c => c.id === localStorage.getItem(CHAR_KEY))); } catch (e) { charIdx = 0; }
 const stage = $('stage'), overlay = $('overlay'), panel = $('panel');
-let scale = 1;
+let scale = 1, partyOn = false, partyDone = null, partyAt = 0;   // party＝クリアのお祝いの舞台
 
 function resize() {
   const W = innerWidth, H = innerHeight, safe = getComputedStyle($('safe'));
@@ -46,7 +46,7 @@ function resize() {
   overlay.style.fontSize = em + 'px';
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-  scale = cv.width / VW; showSize();
+  scale = cv.width / VW; if (partyOn) AOSHOW.resize(W, H, window.devicePixelRatio, H * (W <= H ? 0.7 : 0.8), W <= H); else showSize();
 }
 // はじめの画面の花火大会（show.js）。地面の高さは、縦長の画面ではメニューのすぐ上に合わせる
 function showSize() {
@@ -229,7 +229,7 @@ function musicTick() {
     if (mNext < now) mNext = now + 0.06;
     while (mNext < now + 0.3) { songStep(band, mStep, mNext); mStep = (mStep + 1) % song.len; mNext += song.e8 * (S && S.h.star > 0 && state === 'play' ? 0.8 : 1); }   // 無敵の間は曲が速くなる
     const quiet = S && S.dark > 0 && state === 'play';
-    band.main.gain.setTargetAtTime(quiet ? 0.06 : state === 'play' ? 0.9 : state === 'story' ? 0.6 : 0.4, now, 0.15);   // メニューでは小さく。大王が明かりを消すと音も消える
+    band.main.gain.setTargetAtTime(partyDone ? 0 : quiet ? 0.06 : state === 'play' ? 0.9 : state === 'story' ? 0.6 : 0.4, now, 0.15);   // メニューでは小さく。大王が明かりを消すと音も消える
   } catch (e) { /* 曲が鳴らせなくても遊べる */ }
 }
 function startMusic() {
@@ -278,6 +278,7 @@ addEventListener('keydown', e => {
     return;
   }
   const k = KEYMAP[e.code];
+  if (partyDone && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); if (!e.repeat) partySkip(); return; }
   if (e.code === 'Enter' || (e.code === 'Space' && state !== 'play')) {
     const b = $('go');
     if (b && !overlay.classList.contains('hide')) { e.preventDefault(); b.click(); return; }
@@ -476,7 +477,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 16;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 17;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
@@ -967,6 +968,7 @@ function drawBanner() {
 }
 // 広げた画面では、動きの計算に使うカメラより左から描く（ステージの外は、端の床をのばして見せる）
 function render() {
+  if (partyOn) return;   // お祝いの間は show.js が描く
   if (!S || !OX) { paint(); return; }
   const c = S.cam; S.cam = c - OX; try { paint(); } finally { S.cam = c; }
 }
@@ -1003,6 +1005,87 @@ function paint() {
   drawHUD(); drawBanner();
 }
 
+// ---------- クリアのお祝い ----------
+// ゴール → 専用の舞台（show.js）→ おしゃべり → 結果。さわるといつでも飛ばせる
+const smile = (x, y, s) => { ctx.strokeStyle = '#2a1f4a'; ctx.lineWidth = s * 0.34; ctx.lineCap = 'round'; for (const k of [-1, 1]) { ctx.beginPath(); ctx.arc(x + k * s * 1.5, y, s * 0.7, Math.PI * 1.05, -0.15); ctx.stroke(); } ctx.fillStyle = '#7a2a3a'; ctx.beginPath(); ctx.arc(x, y + s * 0.7, s * 0.95, 0, Math.PI); ctx.fill(); ctx.fillStyle = 'rgba(255,120,150,.6)'; circ(x - s * 2.7, y + s, s * 0.6); circ(x + s * 2.7, y + s, s * 0.6); };
+const lamp = (on, x, y, r, col) => { if (on) { ctx.globalAlpha = 0.35; ctx.fillStyle = col; circ(x, y, r * 2.4); ctx.globalAlpha = 1; } ctx.fillStyle = on ? col : 'rgba(30,24,80,.85)'; circ(x, y, r); if (on) { ctx.fillStyle = 'rgba(255,255,255,.8)'; circ(x, y, r * 0.45); } };
+const win1 = (on, x, y, w, h, off = '#2a2866') => { ctx.fillStyle = on ? '#ffe27a' : off; ctx.fillRect(x, y, w, h); ctx.beginPath(); ctx.arc(x + w / 2, y, w / 2, Math.PI, 0); ctx.fill(); };
+const at = (x, y, s, f, r = 0) => { ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.scale(s, s); f(); ctx.restore(); };
+const note = (x, y, s, col) => { ctx.fillStyle = col; oval(x, y, s, s * 0.75, -0.4); ctx.fillRect(x + s * 0.62, y - s * 3, s * 0.36, s * 3); poly(x + s * 0.62, y - s * 3, x + s * 2.1, y - s * 2, x + s * 0.98, y - s * 1.9); };
+const jolly = (x, y, s, t) => at(x, y + Math.sin(t * 4) * 1.6, s, () => { ctx.fillStyle = '#eef1ff'; for (const [a, b, r] of [[-22, 3, 11], [-10, -7, 13], [6, -9, 14], [20, 1, 12], [0, 5, 14]]) circ(a, b, r); rr(-31, 2, 62, 13, 6); smile(0, -1, 5); }, Math.sin(t * 4) * 0.08);   // にっこりした、かみなり雲
+const song1 = (x, y, s, t) => at(x, y - Math.abs(Math.sin(t * 4.36)) * 3, s, () => singerBoss('sing', 1));
+const twin = (x, y, s, t) => at(x, y - Math.abs(Math.sin(t * 4.36 + 1)) * 5, s, () => { ctx.fillStyle = 'rgba(214,168,255,.4)'; circ(0, -11, 14); shadowChar(CHARS[charIdx], Math.sin(t * 9) * 2); });
+// 舞台のうしろの出し物（ステージごと）。横120・地面の高さ72の広さに描く。n＝ともった明かりの数（0〜12）
+const RIDE = [
+  (n, t) => {   // 空中ブランコ
+    const sp = Math.min(1, n / 8), seat = i => { const a = t * 1.25 + i * TAU / 10, z = Math.sin(a), x0 = 60 + Math.cos(a) * 31, y0 = 19 + z * 4, x = 60 + Math.cos(a) * (32 + 17 * sp), y = 50 - 7 * sp + z * 8, s = 1 + z * 0.16; line(0.5, 'rgba(255,255,255,.65)', x0, y0, x - 2, y - 3); line(0.5, 'rgba(255,255,255,.65)', x0, y0, x + 2, y - 3); ctx.fillStyle = RAINBOW[i % 5]; rr(x - 3.6 * s, y + 1.6 * s, 7.2 * s, 2.2 * s, 1); drawApple(x, y - 1.6 * s, 3.4 * s, ['#9be15d', '#ff7a6b', '#ffb3d1', '#ffe27a', '#8fd3ff'][i % 5], '#fff'); };
+    for (let i = 0; i < 10; i++) if (Math.sin(t * 1.25 + i * TAU / 10) < 0) seat(i);
+    ctx.fillStyle = '#6a4fd0'; poly(56, 16, 64, 16, 67, 72, 53, 72); for (let i = 0; i < 5; i++) { ctx.fillStyle = RAINBOW[(i + Math.floor(t * 3)) % 5]; rr(55 - i * 0.4, 24 + i * 9.5, 10 + i * 0.8, 3, 1.5); } ctx.fillStyle = '#4a37a8'; oval(60, 71, 26, 4);
+    ctx.fillStyle = '#7d4be0'; oval(60, 18, 35, 6.5); for (let i = 0; i < 10; i++) { const a = -Math.PI + i * Math.PI / 10; ctx.fillStyle = i % 2 ? '#fff3d6' : '#ff8fb1'; poly(60, -3, 60 + Math.cos(a) * 34, 15 + Math.sin(a) * 1.5, 60 + Math.cos(a + Math.PI / 10) * 34, 15 + Math.sin(a + Math.PI / 10) * 1.5); }
+    for (let i = 0; i < 12; i++) lamp(i < n, 26.5 + i * 6.1, 17.5 + Math.sin((i + 0.5) / 12 * Math.PI) * 5, (i + Math.floor(t * 5)) % 3 ? 1.3 : 1.8, RAINBOW[i % 5]); starShape(60, -6, 6, '#ffe27a', Math.sin(t) * 0.3);
+    for (let i = 0; i < 10; i++) if (Math.sin(t * 1.25 + i * TAU / 10) >= 0) seat(i);
+  },
+  (n, t) => {   // 箱舟と虹
+    ctx.lineCap = 'butt'; for (let i = 0; i < 5; i++) { ctx.strokeStyle = RAINBOW[i]; ctx.globalAlpha = 0.85; ctx.lineWidth = 3.1; ctx.beginPath(); ctx.arc(60, 68, 57 - i * 3, Math.PI, Math.PI + Math.PI * Math.max(0.001, n / 12)); ctx.stroke(); } ctx.globalAlpha = 1;
+    at(59, 71 + Math.sin(t * 1.7), 0.36, () => drawArk(-130, -40, 260, true), Math.sin(t * 1.3) * 0.035);
+    for (let i = 0; i < 12; i++) lamp(i < n, 20 + i * 7.2, 57.5 + Math.sin(i / 11 * Math.PI) * 3 + Math.sin(t * 1.7), 1.3, RAINBOW[(i + Math.floor(t * 4)) % 5]);
+    ['#2f7fc0', '#1f5f9c'].forEach((col, j) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, 74); for (let x = 0; x <= 120; x += 4) ctx.lineTo(x, 66 + j * 3 + Math.sin(x / 7 + t * (2 + j) * (j ? -1 : 1)) * 1.7 + Math.pow(Math.abs(x - 60) / 60, 4) * 6); ctx.lineTo(120, 74); ctx.fill(); });
+    jolly(102, 12, 0.5, t);
+  },
+  (n, t) => {   // 鐘の鳴る、海の都
+    ctx.fillStyle = 'rgba(120,240,230,.2)'; ctx.beginPath(); ctx.arc(60, 72, 57, Math.PI, 0); ctx.fill(); ctx.strokeStyle = 'rgba(220,255,250,.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(60, 72, 57, Math.PI, 0); ctx.stroke();
+    [[12, 44, 15], [28, 32, 16], [76, 32, 16], [93, 44, 15]].forEach(([x, y, w], i) => { ctx.fillStyle = i % 3 ? '#2c6fa8' : '#235a94'; ctx.fillRect(x, y, w, 72 - y); ctx.fillStyle = '#5fd6c4'; ctx.beginPath(); ctx.arc(x + w / 2, y, w / 2 + 1, Math.PI, 0); ctx.fill(); lamp(n > i * 3, x + w / 2, y - w / 2 - 2, 1.6, '#ffe27a'); });
+    [[14.5, 52], [20.5, 52], [14.5, 62], [31, 42], [37, 42], [34, 54], [79, 42], [85, 42], [82, 54], [96, 52], [102, 52], [102, 62]].forEach(([x, y], i) => win1(i < n, x, y, 3.6, 5, '#163a6c'));
+    ctx.fillStyle = '#e8f6ff'; ctx.fillRect(45, 26, 4.5, 46); ctx.fillRect(70.5, 26, 4.5, 46); ctx.beginPath(); ctx.arc(60, 26, 15, Math.PI, 0); ctx.arc(60, 26, 10.5, 0, Math.PI, true); ctx.fill(); starShape(60, 9, 4.5, '#ffe27a');
+    const r = Math.sin(t * 4.36) * 0.42 * Math.min(1, n / 6); at(60, 18, 0.62, () => { ctx.fillStyle = '#b07a22'; circ(-Math.sin(r) * 10, 45, 5); ctx.fillStyle = '#ffd23c'; ctx.beginPath(); ctx.moveTo(-20, 42); ctx.quadraticCurveTo(-14, 34, -13, 18); ctx.quadraticCurveTo(-11, 2, 0, 1); ctx.quadraticCurveTo(11, 2, 13, 18); ctx.quadraticCurveTo(14, 34, 20, 42); ctx.fill(); ctx.fillStyle = '#fff3b0'; rr(-8, 9, 4, 22, 2); box('#e09a2a', -20, 40, 40, 4); }, r);
+    if (n > 5) for (const k of [-1, 1]) for (let i = 0; i < 2; i++) { const q = (t * 1.4 + i * 0.5) % 1; ctx.strokeStyle = `rgba(255,240,170,${1 - q})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(60, 34, 18 + q * 20, k > 0 ? -0.5 : Math.PI - 0.5, k > 0 ? 0.5 : Math.PI + 0.5); ctx.stroke(); }
+    for (let i = 0; i < 6; i++) { const a = t * 0.7 + i * TAU / 6, x = 60 + Math.cos(a) * 50, y = 34 + Math.sin(a * 2) * 9, d = Math.sin(a) > 0 ? -1 : 1; ctx.fillStyle = RAINBOW[i % 5]; oval(x, y, 4, 2.5); poly(x - d * 3, y, x - d * 7, y - 2.8, x - d * 7, y + 2.8); ctx.fillStyle = '#1a2a4a'; circ(x + d * 2, y - 0.5, 0.6); }
+    ctx.strokeStyle = 'rgba(230,255,255,.8)'; ctx.lineWidth = 0.6; for (let i = 0; i < 12; i++) { const y = 72 - (t * (9 + i % 4 * 3) + i * 17) % 78; ctx.beginPath(); ctx.arc(8 + (i * 37) % 106 + Math.sin(t * 2 + i) * 2, y, 1 + i % 3 * 0.7, 0, TAU); ctx.stroke(); }
+  },
+  (n, t) => {   // 鏡の大広間
+    for (const x of [4, 92]) { ctx.fillStyle = '#d9d8ee'; ctx.fillRect(x, 20, 24, 52); ctx.beginPath(); ctx.arc(x + 12, 20, 12, Math.PI, 0); ctx.fill(); win1(true, x + 3.5, 21, 17, 47); ctx.fillStyle = '#5a68b8'; ctx.fillRect(x + 3.5, 21, 17, 47); ctx.beginPath(); ctx.arc(x + 12, 21, 8.5, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#fff'; for (let i = 0; i < 5; i++) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3 + i * 2 + x); starShape(x + 6 + (i * 7) % 13, 22 + i * 9, 1.5, '#fff6c9'); } ctx.globalAlpha = 1; box('#d9d8ee', x + 11, 13, 2, 56); box('#d9d8ee', x + 3, 42, 18, 2); }
+    ctx.fillStyle = '#e0a83a'; oval(60, 38, 27, 35); ctx.fillStyle = '#ffe9a8'; oval(60, 38, 25, 33); const g = ctx.createLinearGradient(36, 5, 84, 72); g.addColorStop(0, '#9fc4ff'); g.addColorStop(0.5, '#e6dcff'); g.addColorStop(1, '#b08ff0'); ctx.fillStyle = g; oval(60, 38, 22.5, 30.5);
+    twin(60, 62, 1.75, t); ctx.fillStyle = 'rgba(255,255,255,.4)'; poly(46, 20, 52, 13, 44, 52, 40, 46); for (let i = 0; i < 3; i++) { const q = (t * 0.5 + i / 3) % 1; ctx.globalAlpha = 1 - q; heart(60 + (i - 1) * 13 + Math.sin(t * 2 + i) * 2, 32 - q * 22, 3, '#ff8fb1'); } ctx.globalAlpha = 1;
+    for (let i = 0; i < 12; i++) { const a = -Math.PI * 1.12 + i * Math.PI * 1.24 / 11; lamp(i < n, 60 + Math.cos(a) * 27, 38 + Math.sin(a) * 35, (i + Math.floor(t * 5)) % 2 ? 1.5 : 2, RAINBOW[i % 5]); }
+    for (const x of [30, 90]) { const a = x + Math.sin(t * 1.2) * 1.5; line(0.8, '#fff3d6', x, -2, a, 6); ctx.fillStyle = '#e0a83a'; oval(a, 8, 8, 1.6); for (let i = -1; i < 2; i++) lamp(n > 6 + i, a + i * 6, 5.5, 1.3, '#fff3c4'); }
+  },
+  (n, t) => {   // ことばの塔の歌い手
+    [[22, 58, 76, 'もっと'], [31, 43, 58, 'いいよ']].forEach(([x, y, w, s], j) => { ctx.fillStyle = j ? '#a8507a' : '#7a3f8c'; rr(x, y, w, 14.4, 2.5); ctx.fillStyle = 'rgba(255,255,255,.14)'; rr(x, y, w, 3, 1.5); [...s].forEach((ch, i) => { const on = i + j * 3 < n / 2, cx = x + w * (i + 0.5) / 3; ctx.fillStyle = on ? '#fff3d6' : '#4a2566'; rr(cx - 7, y + 1.4, 14, 11.6, 3); ctx.font = '800 10px "Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = on ? '#c0394f' : '#8a6aa8'; ctx.fillText(ch, cx, y + 7.6 - (on ? Math.abs(Math.sin(t * 4.36 + i)) * 0.8 : 0)); }); });
+    for (let i = 0; i < 12; i++) lamp(i < n, i < 6 ? 34 + i * 10.4 : 25 + (i - 6) * 14, i < 6 ? 42 : 57.6, 1.2, RAINBOW[(i + Math.floor(t * 4)) % 5]);
+    song1(60, 23, 0.72, t); for (let i = 0; i < 7; i++) { const q = (t * 0.34 + i / 7) % 1, d = i % 2 ? 1 : -1; ctx.globalAlpha = Math.min(1, (1 - q) * 2); note(60 + d * (20 + q * 34), 26 - q * 30 + Math.sin(t * 3 + i) * 3, 2.4, RAINBOW[i % 5]); } ctx.globalAlpha = 1;
+  },
+  (n, t) => {   // 明かりのもどったお城に、みんなが集まる
+    ctx.fillStyle = '#6a4fae'; ctx.fillRect(20, 34, 80, 38); for (let i = 0; i < 9; i++) ctx.fillRect(21 + i * 9, 30, 5, 5);
+    [[20, 26, 14], [40, 14, 15], [60, 4, 18], [80, 14, 15], [100, 26, 14]].forEach(([x, y, w], i) => { ctx.fillStyle = i % 2 ? '#7d5fc8' : '#8f70dc'; ctx.fillRect(x - w / 2, y, w, 72 - y); ctx.fillStyle = '#ff8fb1'; poly(x - w * 0.68, y, x, y - w * 1.05, x + w * 0.68, y); ctx.fillStyle = '#ffe27a'; const f = y - w * 1.05; ctx.fillRect(x - 0.4, f - 6, 0.8, 7); poly(x, f - 6, x + 6, f - 4 + Math.sin(t * 6 + i), x, f - 2); });
+    [[60, 12], [40, 22], [80, 22], [20, 34], [100, 34], [57, 24], [63, 24], [40, 36], [80, 36], [20, 47], [100, 47], [60, 37]].forEach(([x, y], i) => win1(i < n, x - 1.9, y, 3.8, 5.4, '#33246e'));
+    ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(60, 57, 10, Math.PI, 0); ctx.lineTo(70, 72); ctx.lineTo(50, 72); ctx.fill();
+    jolly(11, 6, 0.36, t); twin(110, 24, 0.9, t); song1(13, 58, 0.4, t);
+    at(62, 72, 0.95, () => papa(0, 0, 'sleep', 1.25)); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; for (let i = 0; i < 3; i++) { const q = (t * 0.45 + i / 3) % 1; ctx.globalAlpha = Math.sin(q * Math.PI); ctx.font = `800 ${4 + q * 5}px "Kaisei Decol",serif`; ctx.fillText('Z', 40 - q * 9, 58 - q * 16); } ctx.globalAlpha = 1;
+    at(104, 73, 0.62, () => cradle(0, 0, true));
+  },
+];
+const WINS = ['夜の遊園地を かけぬけた！', 'かみなり雲が わらった！', '海の都の 鐘がなった！', 'まねっこ影と なかよし！', '塔に 歌声がもどった！', '明かりと音が もどった！'];
+function celebrate(next) {
+  const n = S.n, last = n === WORLD.STAGES.length - 1, use = f => (c, ...v) => { const keep = ctx; ctx = c; try { f(...v); } finally { ctx = keep; } };
+  partyDone = next; partyOn = true; partyAt = performance.now(); parts = []; panel.className = ''; panel.replaceChildren(); overlay.className = 'hide'; document.body.classList.add('party'); $('skip').classList.add('on'); AOSHOW.lead(charIdx);
+  AOSHOW.party({ level: last ? 2 : result.first ? 1 : 0, title: last ? '全面クリア！' : 'クリア！', sub: WINS[n], stars: S.golds, sky: PSKY[n], hero: use((i, s) => drawChar(CHARS[i], s, true)), ride: use((k, t) => RIDE[n](k, t)), bang: () => { beep(150 + Math.random() * 40, 46, 0.32, 'triangle', 0.05); beep(1500 + Math.random() * 900, 500, 0.12, 'triangle', 0.007, 0.05); }, end: partyFin,
+    mark: use((x, y, r, on) => { if (!on) { ctx.fillStyle = 'rgba(58,20,120,.75)'; circ(x - r * 0.2, y + r * 0.15, r * 0.95); circ(x + r * 0.2, y + r * 0.15, r * 0.95); ctx.fillStyle = 'rgba(255,255,255,.2)'; circ(x - r * 0.2, y + r * 0.15, r * 0.75); circ(x + r * 0.2, y + r * 0.15, r * 0.75); return; } at(x, y + r * 0.15, r / 10, () => drawApple(0, 0, 10, '#ffd23c', '#fffbe0')); }),
+    cue: (k, m, d, top) => {
+      const hit = (len, vol, f) => { if (band && ac && soundMode !== 2) try { mNoise(ac, ac.destination, band.buf, ac.currentTime, len, vol, f); } catch (e) { /* 鳴らせなくても進む */ } };
+      if (k === 'note') { const f = hz(m); if (top) { beep(f, f, d + 0.12, 'triangle', 0.12); beep(f * 2, f * 2, d * 0.7, 'triangle', 0.03); beep(f / 2, f / 2, d, 'triangle', 0.045); } else { beep(f, f, d, 'triangle', 0.14); hit(0.05, 0.05, 5000); } }
+      else if (k === 'char') { beep(420 + m * 60, 900 + m * 80, 0.09, 'triangle', 0.07); hit(0.05, 0.05, 2500); }
+      else if (k === 'star') [1, 1.5, 2].forEach((q, i) => beep(988 * q * [1, 1.122, 1.335][m - 1], 988 * q * [1, 1.122, 1.335][m - 1], 0.4, 'triangle', 0.07, i * 0.04));
+      else { beep(260, 70, 0.14, 'triangle', 0.12); hit(0.2, 0.12, 900); }
+    } });
+  resize();
+}
+// 舞台の空の色（上・中・下）
+const PSKY = [['#080c28', '#2a1f6c', '#a0489a'], ['#07123c', '#1d4c94', '#59b4cc'], ['#04203c', '#0f6488', '#4accb8'], ['#1b1d52', '#5a58a8', '#c9b4ea'], ['#1a1048', '#75357e', '#f0987f'], ['#171b58', '#8a4594', '#ffb37a']];
+function partyFin() { $('skip').classList.remove('on'); const f = partyDone; partyDone = null; if (f) f(); }   // 終わった・飛ばした → おしゃべりへ。花火と踊りは、うしろで続く
+function partySkip() { if (partyDone && performance.now() - partyAt > 600) AOSHOW.skip(); }   // ジャンプを連打していた指では、飛ばさない
+function partyOff() { if (!partyOn) return; partyOn = false; partyDone = null; $('skip').classList.remove('on'); AOSHOW.stop(); document.body.classList.remove('party'); }
+$('skip').addEventListener('click', partySkip);
+
 // ---------- 物語 ----------
 // [絵の名前, 文]。i 番目のステージの前に STORY[i] を見せる。最後は STORY[6]
 const STORY = [
@@ -1016,7 +1099,7 @@ const STORY = [
     ['e4', 'ドーーーン！！\nうっかり、お祝いの花火が上がりました。「あっ」'], ['e5', '赤ちゃんは目を開けて…きゃっきゃと笑いました。\nどうやら、静かすぎて眠れなかったようです。'], ['e6', '大王は、その場で三日ぶりに眠りました。\nそのいびきが、遊園地でいちばん大きな音でした。'], ['e6', 'おしまい\n（どのステージも、いつでも遊べます）']],
 ];
 let story = null;   // {list, i, t, then}
-function showStory(k, then) { story = { list: STORY[k], i: 0, t: 0, then, boom: false }; state = 'story'; stage.classList.remove('play'); setSong(k === 6 ? 'lull' : k === 0 ? 'park' : WORLD.STAGES[k].theme); storyPage(); }
+function showStory(k, then) { partyOff(); story = { list: STORY[k], i: 0, t: 0, then, boom: false }; state = 'story'; stage.classList.remove('play'); setSong(k === 6 ? 'lull' : k === 0 ? 'park' : WORLD.STAGES[k].theme); storyPage(); }
 function storyPage() {
   const s = story; s.t = 0; s.boom = false; const [, text] = s.list[s.i], p = el('p'); text.split('\n').forEach((l, i) => { if (i) p.append(el('br')); p.append(l); });
   const go = el('button', s.i === s.list.length - 1 ? (s.list === STORY[6] ? 'おわり' : 'はじめる') : 'つぎへ'), skip = el('button', 'とばす', 'sub'), row = el('div', null, 'btnrow'); go.id = 'go';
@@ -1127,7 +1210,7 @@ function stageInfo() {
   p.textContent = 'ステージ' + (sel + 1) + '　' + (b ? '最高 ' + fmt(b) + ' 点　金 ' + (r.g[sel] || 0) + '/3' : 'まだ記録なし') + '　合計 ' + fmt(sum(r.s)) + ' 点';
 }
 function showTitle() {
-  AOTALK.stop();
+  AOTALK.stop(); partyOff();
   state = 'title'; stage.classList.remove('play'); story = null; S = null; sel = Math.min(sel, sv.open - 1); setSong('park');
   const row = el('div', null, 'row2');
   row.append(charRow(), nameBox());
@@ -1179,6 +1262,7 @@ function showResult() {
   else setPanel(nodes, 'もう一回', again, subs);
   if (!r.win) panel.insertBefore(AOTALK.mini(AOSERIFU.runOver(charIdx)), panel.children[2]);
   panel.classList.add('res'); panel.append(AORINGO.links('run'));
+  if (r.win) { panel.classList.add('hold'); setTimeout(() => panel.classList.remove('hold'), 380); }   // おしゃべりを送った指が、ボタンまで押してしまわないように
 }
 // iPhone 用の案内：ホーム画面に置くと、上下のバーが消えて画面いっぱいになる
 function showGuide() {
@@ -1198,7 +1282,7 @@ function start() {
   if (!sv.seen[n]) showStory(n, () => { sv.seen[n] = 1; writeSave(); play(n); }); else play(n);
 }
 function play(n) { initAudio(); startMusic(); go2(n); }
-function go2(n, from, time) { begin(n, from, time); state = 'play'; panel.className = ''; overlay.className = 'hide'; stage.classList.add('play'); }
+function go2(n, from, time) { partyOff(); begin(n, from, time); state = 'play'; panel.className = ''; overlay.className = 'hide'; stage.classList.add('play'); }
 function pause() {
   if (state !== 'play' || S.state !== 'play' || S.dead >= 0) return; state = 'pause';
   setPanel([el('h2', 'ひとやすみ'), el('p', 'ステージ' + (S.n + 1) + '「' + WORLD.STAGES[S.n].name + '」', 'small tight')], 'つづける', () => { state = 'play'; overlay.className = 'hide'; jumpQueued = false; }, [subBtn('やめてタイトルへ', () => { sel = S.n; showTitle(); }), subBtn('最初から', () => play(S.n))]);
@@ -1220,9 +1304,9 @@ function fxStep(d) {
   if (S && S.h.star > 0 && state === 'play') { const h = S.h; ghost.push([h.x + h.w / 2, h.y + h.h, h.face]); if (ghost.length > 9) ghost.shift(); if (Math.random() < 0.4) puff(h.x + h.w / 2, h.y + h.h / 2, RAINBOW[Math.floor(Math.random() * 5)], 1, 30, { g: 20 }); } else if (ghost.length) ghost = [];
   if (S && S.dead >= 0 && S.dead < 1.6 && Math.random() < d * 9) { const b = S.boss, x = b.x + (Math.random() - 0.5) * 60, y = b.y + (Math.random() - 0.5) * 50; puff(x, y, RAINBOW, 12, 110, { life: 0.6 }); ring(x, y, '#fff', 26); sfx.boom(); shk(5); }
   if (state === 'clear' || state === 'over') {
-    endT += d; if (state === 'clear') { fwT -= d; if (fwT <= 0 && endT < 6) { fwT = 0.32; firework(); } }
+    endT += d; if (state === 'clear') { fwT -= d; if (fwT <= 0 && endT < 6 && !partyOn) { fwT = 0.32; firework(); } }
     if (!shown && endT > (state === 'clear' ? 1.7 : 1.1)) { shown = true; const mine = S, chat = () => AOTALK.play({ lines: result.first ? AOSERIFU.run(mine.n) : [AOSERIFU.runAgain(charIdx)], sky: mine.n === 5 ? 'park' : WORLD.STAGES[mine.n].theme, snd: (f, d, v, delay, type, to) => beep(f, to || f, d, type || 'sine', v, delay || 0), done: () => { if (S === mine && state === 'clear') showResult(); } });
-      if (state === 'clear' && S.n === WORLD.STAGES.length - 1) showStory(6, () => { S = mine; state = 'clear'; endT = 9; chat(); }); else if (state === 'clear') chat(); else showResult(); }
+      if (state === 'clear' && S.n === WORLD.STAGES.length - 1) showStory(6, () => { S = mine; state = 'clear'; endT = 9; celebrate(chat); }); else if (state === 'clear') celebrate(chat); else showResult(); }
   }
 }
 function tick() {
@@ -1236,7 +1320,7 @@ function frame(ts) {
   if (window.__freeze) { requestAnimationFrame(frame); return; }
   accu += d;
   while (accu >= STEP) { if (state === 'play') tick(); accu -= STEP; }
-  if (state !== 'title' && AOSHOW.on) showOff();
+  if (state !== 'title' && AOSHOW.on && !partyOn) showOff();
   fxStep(d); render(); AOSHOW.step(d);
   requestAnimationFrame(frame);
 }
@@ -1266,6 +1350,7 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__game = {
     return { c, state, x: S.h.x, score: S.score, hearts: S.hearts };
   },
   fx(d) { fxStep(d); }, render,
+  get party() { return { on: partyOn, wait: !!partyDone }; }, win(n, golds, first) { go2(n); if (first) delete recOf(myName()).s[n]; S.golds = golds; S.score = 30000; S.apples = 40; S.state = 'clear'; endGame(true); },
   set(k, v) { kb[k] = v; if (k === 'jump' && v) jumpQueued = true; },
   get music() { return { running: !!mTimer, step: mStep, song: song.key, ctx: ac && ac.state, gain: band && band.main.gain.value }; },
   async renderSong(k) {

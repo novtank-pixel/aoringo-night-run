@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="あおりんご">
 <meta name="theme-color" content="#0b1026">
-<link rel="apple-touch-icon" href="icon.png?v=16">
-<link rel="icon" href="icon.png?v=16">
+<link rel="apple-touch-icon" href="icon.png?v=17">
+<link rel="icon" href="icon.png?v=17">
 <meta name="robots" content="noindex,nofollow">
 <title>あおりんごナイトラン</title>
 <meta name="claude:search" content="スマホで遊ぶ横スクロールのアクションゲーム。左右移動・ダッシュ・ジャンプで夜の遊園地を進み、青りんごを集め、敵を踏んでスコアを競う。画面下の十字ボタンと丸ボタン、またはキーボードで操作する。プラットフォーマー、ジャンプアクション。">
-<link rel="preload" href="moji.woff?v=16" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="moji.woff?v=17" as="font" type="font/woff" crossorigin>
 <style>
-@font-face{font-family:"Kaisei Decol";src:url("moji.woff?v=16") format("woff");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Kaisei Decol";src:url("moji.woff?v=17") format("woff");font-weight:100 900;font-display:swap}
 :root{--bs:min(84px,21vw)}
 html,body{margin:0;height:100%;background:#0b1026;overflow:hidden;overscroll-behavior:none;touch-action:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
@@ -147,13 +147,24 @@ canvas{display:block;width:100%;height:100%}
     #panel.ttl .btnrow{flex-wrap:wrap;gap:.6em .7em;margin-top:.6em}#panel.ttl .btnrow button.sub{font-size:1.3em}#panel.ttl #go{font-size:1.9em;order:3;margin-left:3.2em}#panel.ttl .btnrow .ver{order:4;width:4.6em;text-align:left}
     #panel.ttl .ao-links{position:static;margin-top:.8em}#panel.ttl .ao-links a{font-size:1.35em;padding:.5em 1.1em}
   }
-  @media (prefers-reduced-motion:reduce){#panel.ttl h1 i,#panel.ttl button.ch.on canvas,#panel.ttl #go{animation:none}#panel.ttl h1,#panel.ttl>*{transition:none}}
+  /* クリアのお祝いの舞台（show.js）。結果の窓のうしろでも、花火と踊りが続く */
+  #skip{position:fixed;inset:0;z-index:30;display:none;background:none;border:0;padding:0}#skip.on{display:block}
+  body.party #show{display:block;animation:come .35s}@keyframes come{from{opacity:0}}
+  body.party #cv,body.party #controls,body.party #pause{visibility:hidden!important}body.party #stage{background:none;overflow:visible}body.party #overlay{background:none}
+  body.party #panel.res{box-sizing:border-box;padding:.7em 1.2em .8em;border-radius:1.4em;background:rgba(20,25,78,.93);border:.15em solid rgba(255,255,255,.32);box-shadow:0 .4em 1.6em rgba(5,6,30,.5)}
+  @media (orientation:portrait){
+    body.party #overlay{position:fixed;box-sizing:border-box;font-size:min(2.95vw,1.75vh,17px)!important;padding-bottom:14vh}
+    body.party #panel.res{width:32em;max-width:95vw;padding:1.3em 1em 1.4em}body.party #panel.res h2{font-size:2.2em}body.party #panel.res p.small{font-size:1.25em;margin:.3em 0}
+    body.party #rankline{display:block}body.party #panel.res .btnrow{flex-wrap:wrap;margin-top:1em;gap:.7em}body.party #panel.res #go{order:-1;flex:0 0 auto;margin:0 3em!important;font-size:1.8em}body.party #panel.res .ao-links{position:static;margin-top:1em}body.party #panel.res .ao-links a{font-size:1.3em;padding:.5em 1.1em}
+  }
+  @media (prefers-reduced-motion:reduce){body.party #show{animation:none}#panel.ttl h1 i,#panel.ttl button.ch.on canvas,#panel.ttl #go{animation:none}#panel.ttl h1,#panel.ttl>*{transition:none}}
 </style>
 </head>
 <body>
 <div id="safe"></div>
 <div id="guide" role="dialog" aria-label="画面いっぱいに遊ぶ方法"></div>
 <canvas id="show" aria-hidden="true"></canvas>
+<button id="skip" aria-label="お祝いをスキップ"></button>
 <div id="app">
   <div id="stage">
     <canvas id="cv"></canvas>
@@ -168,11 +179,11 @@ canvas{display:block;width:100%;height:100%}
     <div id="btns"><div class="btn" id="bB">ダッシュ</div><div class="btn" id="bA">ジャンプ</div></div>
   </div>
 </div>
-<script src="ranking.js?v=16"></script>
-<script src="world.js?v=16"></script>
-<script src="serifu.js?v=16"></script>
-<script src="talk.js?v=16"></script>
-<script src="show.js?v=16"></script>
-<script src="game.js?v=16"></script>
+<script src="ranking.js?v=17"></script>
+<script src="world.js?v=17"></script>
+<script src="serifu.js?v=17"></script>
+<script src="talk.js?v=17"></script>
+<script src="show.js?v=17"></script>
+<script src="game.js?v=17"></script>
 </body>
 </html>
