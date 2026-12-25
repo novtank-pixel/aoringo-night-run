@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="あおりんご">
 <meta name="theme-color" content="#0b1026">
-<link rel="apple-touch-icon" href="icon.png?v=23">
-<link rel="icon" href="icon.png?v=23">
+<link rel="apple-touch-icon" href="icon.png?v=24">
+<link rel="icon" href="icon.png?v=24">
 <meta name="robots" content="noindex,nofollow">
 <title>あおりんごナイトラン</title>
 <meta name="claude:search" content="スマホで遊ぶ横スクロールのアクションゲーム。左右移動・ダッシュ・ジャンプで夜の遊園地を進み、青りんごを集め、敵を踏んでスコアを競う。画面下の十字ボタンと丸ボタン、またはキーボードで操作する。プラットフォーマー、ジャンプアクション。">
-<link rel="preload" href="moji.woff?v=23" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="moji.woff?v=24" as="font" type="font/woff" crossorigin>
 <style>
-@font-face{font-family:"Kaisei Decol";src:url("moji.woff?v=23") format("woff");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Kaisei Decol";src:url("moji.woff?v=24") format("woff");font-weight:100 900;font-display:swap}
 :root{--bs:min(84px,21vw)}
 html,body{margin:0;height:100%;background:#0b1026;overflow:hidden;overscroll-behavior:none;touch-action:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
@@ -106,9 +106,9 @@ canvas{display:block;width:100%;height:100%}
   .namebox input.need{outline:3px solid #ff6b8b;animation:need .5s 2}
   @keyframes need{50%{transform:translateX(4px)}}
   .btnrow .ver{font-size:.7em;opacity:.75;align-self:flex-end;white-space:nowrap}
-  #panel .ao-links{margin-top:.8em;gap:.8em;flex-wrap:nowrap}
+  #panel .ao-links{margin-top:.8em;gap:.8em;flex-wrap:wrap}
   #panel .ao-links a{font-size:1.15em;padding:.4em 1em}
-  @media (orientation:landscape){#panel.res .ao-links{margin-top:.5em}#panel.res button.ch canvas{width:2em;height:2em}#panel.res .chars{margin:.2em 0 0}}
+  @media (orientation:landscape){#panel .ao-links{flex-wrap:nowrap;gap:.45em}#panel .ao-links a{font-size:1em;padding:.4em .65em}#panel.res .ao-links{margin-top:.5em}#panel.res button.ch canvas{width:2em;height:2em}#panel.res .chars{margin:.2em 0 0}}
   @media (orientation:portrait){#panel .ao-links{position:fixed;left:0;right:0;bottom:calc(6vh + env(safe-area-inset-bottom));margin:0;gap:min(12px,1.6vw)}#panel .ao-links a{font-size:min(15px,3.2vw);padding:11px min(18px,2.1vw)}}
   #panel{max-width:min(94%,37.6em)}
   @media (orientation:portrait){#app{box-sizing:border-box;padding-top:env(safe-area-inset-top)}}
@@ -190,13 +190,13 @@ canvas{display:block;width:100%;height:100%}
     <div id="btns"><div class="btn" id="bB">ダッシュ</div><div class="btn" id="bA">ジャンプ</div></div>
   </div>
 </div>
-<script src="ranking.js?v=23"></script>
-<script src="world.js?v=23"></script>
-<script src="serifu.js?v=23"></script>
-<script src="talk.js?v=23"></script>
-<script src="show.js?v=23"></script>
-<script src="films.js?v=23"></script>
-<script src="movie.js?v=23"></script>
-<script src="game.js?v=23"></script>
+<script src="ranking.js?v=24"></script>
+<script src="world.js?v=24"></script>
+<script src="serifu.js?v=24"></script>
+<script src="talk.js?v=24"></script>
+<script src="show.js?v=24"></script>
+<script src="films.js?v=24"></script>
+<script src="movie.js?v=24"></script>
+<script src="game.js?v=24"></script>
 </body>
 </html>
