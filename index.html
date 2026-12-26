@@ -8,14 +8,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="あおりんご">
 <meta name="theme-color" content="#0b1026">
-<link rel="apple-touch-icon" href="icon.png?v=25">
-<link rel="icon" href="icon.png?v=25">
+<link rel="apple-touch-icon" href="icon.png?v=26">
+<link rel="icon" href="icon.png?v=26">
 <meta name="robots" content="noindex,nofollow">
 <title>あおりんごナイトラン</title>
 <meta name="claude:search" content="スマホで遊ぶ横スクロールのアクションゲーム。左右移動・ダッシュ・ジャンプで夜の遊園地を進み、青りんごを集め、敵を踏んでスコアを競う。画面下の十字ボタンと丸ボタン、またはキーボードで操作する。プラットフォーマー、ジャンプアクション。">
-<link rel="preload" href="moji.woff?v=25" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="moji.woff?v=26" as="font" type="font/woff" crossorigin>
 <style>
-@font-face{font-family:"Kaisei Decol";src:url("moji.woff?v=25") format("woff");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Kaisei Decol";src:url("moji.woff?v=26") format("woff");font-weight:100 900;font-display:swap}
 :root{--bs:min(84px,21vw)}
 html,body{margin:0;height:100%;background:#0b1026;overflow:hidden;overscroll-behavior:none;touch-action:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
@@ -169,6 +169,12 @@ canvas{display:block;width:100%;height:100%}
   body #aorank .in{max-width:430px;zoom:1.4}body #aorank .g3{display:block}body #aorank section{margin-top:9px}body #aorank h3{font-size:17px}body #aorank .hd{gap:8px;padding:0 6px 4px}body #aorank .hd a{font-size:13px;padding:5px 12px}body #aorank .hd small{font-size:12.5px}
   body #aorank .r{display:flex;gap:6px;padding:4px 6px;font-size:16px}body #aorank .r span{font-size:15px}
 }
+/* 画面が大きくなった時の札。見えている範囲の上に、いつもの大きさで出す（場所と大きさは game.js が合わせる） */
+#bigbar{position:fixed;left:0;top:0;width:100%;box-sizing:border-box;z-index:90;transform-origin:0 0;display:none;align-items:center;justify-content:center;gap:10px;padding:calc(9px + env(safe-area-inset-top)) 10px 9px;background:#ff4f79;color:#fff;font-size:15px;font-weight:700;line-height:1.3;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+#bigbar.on{display:flex}
+#bigbar button{font:inherit;border:0;background:#fffdf5;color:#2a1f4a;border-radius:999px;padding:8px 15px;font-size:15px;white-space:nowrap;touch-action:manipulation}
+/* 大きくなっている間だけ、指で動かす・つまんで戻すを通す */
+html.bigview,html.bigview body,html.bigview *{touch-action:manipulation!important}
 </style>
 </head>
 <body>
@@ -190,13 +196,14 @@ canvas{display:block;width:100%;height:100%}
     <div id="btns"><div class="btn" id="bB">ダッシュ</div><div class="btn" id="bA">ジャンプ</div></div>
   </div>
 </div>
-<script src="ranking.js?v=25"></script>
-<script src="world.js?v=25"></script>
-<script src="serifu.js?v=25"></script>
-<script src="talk.js?v=25"></script>
-<script src="show.js?v=25"></script>
-<script src="films.js?v=25"></script>
-<script src="movie.js?v=25"></script>
-<script src="game.js?v=25"></script>
+<div id="bigbar" role="alert"><span>画面が大きくなっています</span><button type="button" id="bigFix">もとにもどす</button></div>
+<script src="ranking.js?v=26"></script>
+<script src="world.js?v=26"></script>
+<script src="serifu.js?v=26"></script>
+<script src="talk.js?v=26"></script>
+<script src="show.js?v=26"></script>
+<script src="films.js?v=26"></script>
+<script src="movie.js?v=26"></script>
+<script src="game.js?v=26"></script>
 </body>
 </html>

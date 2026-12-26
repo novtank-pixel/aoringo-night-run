@@ -332,8 +332,7 @@ function bindZone(el, map, store, update) {
 }
 bindZone(pad, padPtrs, e => e.clientX, padUpdate);
 bindZone(btns, btnPtrs, e => ({ x: e.clientX, y: e.clientY }), btnUpdate);
-document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-document.addEventListener('gesturestart', e => e.preventDefault());
+// 指で画面を動かす・つまんで拡大する動きを止めるのは、下の「画面が大きくなったまま戻らない時の守り」でしている
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
 
@@ -477,7 +476,7 @@ function unsentPut(rec) {
 function unsentDrop(rec) { unsentSave(unsent().filter(r => !(r.name === rec.name && (r.score || 0) <= rec.score))); }
 // 公開ページ（github.io）から開いた時は、Google側の保存係を使う。手元の確認用の時は、同じ場所の保存係を使う（本番の順位表に試しの点を入れないため）。
 const NET_API = /\.github\.io$/.test(location.hostname) ? 'https://script.google.com/macros/s/AKfycby3tC4PRFIWFOCkQkchboOPa_bLBPY_hsSuvT1NSXkPR8cPYDq9yjG49M4UBOo4gmnUWA/exec' : '';
-const VER = 25;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
+const VER = 26;   // 画面のすみに出す版の番号（読み込み直せたかを見分けるため）
 const DEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
 async function homeGet() {
   // 毎回ちがう番号を付けて、古い結果を使い回させない（Safariで余計な問い合わせが出る書き方を避ける）
@@ -1288,6 +1287,33 @@ try {
     if (state === 'title') showTitle();
   });
 } catch (e) { /* なくても動く */ }
+
+// 画面が大きくなったまま戻らない時の守り。iPhone の Safari は「拡大しない」の指定を無視でき、いちど拡大すると読み直しても倍率が残る（別の宛先として開き直すと戻る）
+// 大きさは「枠の幅 ÷ 見えている幅」で見る（Safari の「文字を大きく」は枠ごと変わるので、ここには出ない）
+{
+  const vv = window.visualViewport, root = document.documentElement, zoomOf = () => vv && vv.width ? root.clientWidth / vv.width : 1, isBig = () => zoomOf() > 1.04;
+  const loose = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]zoomok\b/.test(location.search);   // 手元の確認：わざと拡大できるようにして、戻り方を見る
+  if (loose) document.head.insertAdjacentHTML('beforeend', '<style>*{touch-action:auto!important}</style>');
+  // 1. 指で画面を動かす・つまんで拡大する動きを止める（大きくなってしまった後は、指で動かす・つまんで戻すを通す）
+  document.addEventListener('touchmove', e => { if (!loose && e.cancelable && !isBig()) e.preventDefault(); }, { passive: false });
+  for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => { if (!loose && !isBig()) e.preventDefault(); }, { passive: false });
+  // 2. 大きくなっていたら、開き直して戻す（ステージの途中は残せないので、はじめの画面へ戻る）
+  const fix = () => { const q = new URLSearchParams(location.search); q.set('z', Date.now() % 100000); location.replace(location.pathname + '?' + q + location.hash); };
+  // 自動で戻すのは1分に2回まで（うまく戻らない端末で、開き直しを繰り返さないため。覚えられない端末では自動にしない）
+  const tried = () => { try { const a = (sessionStorage.getItem('aoringo_zoom') || '').split(',').filter(t => t && Date.now() - t < 60000); if (a.length >= 2) return true; a.push(Date.now()); sessionStorage.setItem('aoringo_zoom', a.join(',')); return false; } catch (e) { return true; } };
+  // はじめの画面は、失う物がないので自動で戻す（なまえを打っている間・ランキングやムービーや案内を開いている間は待つ）
+  const canAuto = () => state === 'title' && !AOFILM.on && !AORINGO.isOpen() && !$('guide').className && !(document.activeElement && document.activeElement.tagName === 'INPUT');
+  $('bigFix').addEventListener('click', fix);
+  let timer = 0;
+  const check = () => {
+    const big = isBig(), bar = $('bigbar'); root.classList.toggle('bigview', big); bar.classList.toggle('on', big); clearTimeout(timer); if (!big) return;
+    bar.style.transform = `translate(${vv.offsetLeft}px,${vv.offsetTop}px) scale(${1 / zoomOf()})`;
+    timer = setTimeout(() => { if (isBig() && canAuto() && !tried()) fix(); }, 700);
+  };
+  if (vv) { vv.addEventListener('resize', check); vv.addEventListener('scroll', check); document.addEventListener('focusout', check); check(); }
+  // 開き直した後：宛先の印を消す
+  if (/[?&]z=\d/.test(location.search)) { const q = new URLSearchParams(location.search); q.delete('z'); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); }
+}
 
 // 動作確認用（手元で試す時だけ。公開ページには出さない）
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__game = {
