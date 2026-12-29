@@ -23,7 +23,7 @@ const GAMES = [
   { id: 'tewake', dir: 'aoringo-tewake', name: 'てわけナイト', key: 'tewake', rule: '★の多い順（満点864）', above: byStar, cells: starRow,
     api: GAS('AKfycbyGWZPgVbXgS99FsLrFBNIUAAEjuXwLhySjSo-O9SQw9QW5WXpjiG5piVDauiBjV0zwqw') },
   // tabs＝記録を分ける区分（旅の年数）。記録は {name, char, by:{年数:総資産}} の形で、選んだ年数の分だけを並べる
-  { id: 'sugoroku', dir: 'aoringo-sugoroku', name: 'てつたびナイト', key: 'aosu', rule: '旅の終わりの総資産（年数ごとの最高）', tabs: [1, 2, 3, 5, 10], tab: y => y + '年の旅', last: true,
+  { id: 'sugoroku', dir: 'aoringo-sugoroku', name: 'てつたびナイト', key: 'aosu', rule: '旅の終わりの総資産（年数ごとの最高）', tabs: [1, 2, 3, 5, 10, 20], tab: y => y + '年の旅', last: true,
     above: (a, b) => num(b.total) - num(a.total), cells: r => [oku(r.total), ''],
     api: GAS('AKfycbwVVbbiinyzIrqG1TEEEKCDyHCQziqSGj6SBW2NmRuezTXhe-CyUSqqKi8DMUPZeDN7') },
   // 区分＝コース。記録は {name, char, by:{コース:ミリ秒}} の形で、小さいほど上。q＝読む時に宛先へ足す印（部屋の中継係と同じ宛先のため）
