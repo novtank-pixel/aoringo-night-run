@@ -1,5 +1,5 @@
 // あおりんごのゲーム共通：まとめたランキングの画面と、ゲームどうしを行き来するリンク
-// 同じ中身を5つのゲーム（ナイトラン・ひとふで・てわけ・てつたび・ダウンヒル）のフォルダに置く。直す時は5つとも同じにする（tools/all-check.sh で確かめられる）。
+// 同じ中身を6つのゲーム（ナイトラン・ひとふで・てわけ・てつたび・ダウンヒル・メダル）のフォルダに置く。直す時は6つとも同じにする（tools/all-check.sh で確かめられる）。
 // トップ画面（aoringo/rank.js）にも同じ順位を出している。ゲームを足す・順位の決まりを変える時は、そちらも直す。
 window.AORINGO = (() => {
 'use strict';
@@ -26,6 +26,9 @@ const GAMES = [
   { id: 'sugoroku', dir: 'aoringo-sugoroku', name: 'てつたびナイト', key: 'aosu', rule: '旅の終わりの総資産（年数ごとの最高）', tabs: [1, 2, 3, 5, 10, 20], tab: y => y + '年の旅', last: true,
     above: (a, b) => num(b.total) - num(a.total), cells: r => [oku(r.total), ''],
     api: GAS('AKfycbwVVbbiinyzIrqG1TEEEKCDyHCQziqSGj6SBW2NmRuezTXhe-CyUSqqKi8DMUPZeDN7') },
+  { id: 'medal', dir: 'aoringo-medal', name: 'メダルナイト', key: 'aomedal', rule: 'いちばん多く持っていたメダルの枚数', more: true, own: () => { try { return String(((JSON.parse(stored('aomedal_v1') || '{}').p) || {}).name || ''); } catch (e) { return ''; } },
+    above: (a, b) => num(b.best) - num(a.best), cells: r => [num(r.best).toLocaleString('ja-JP') + '枚', ''],
+    api: GAS('AKfycbx2IcuLkTrch5qq_ceXvwpEBmkuyt2pUt02MepyCOM5nUAup4jB2eUh4XYhwjM-dIFt') },
   // 区分＝コース。記録は {name, char, by:{コース:ミリ秒}} の形で、小さいほど上。q＝読む時に宛先へ足す印（部屋の中継係と同じ宛先のため）
   // more＝行き来のリンクは下の MORE の並びで出す。own＝このゲームで使っている名前（名前の置き場がほかのゲームと別）
   { id: 'bike', dir: 'aoringo-bike', name: 'ダウンヒルナイト', key: 'aobike', rule: 'コースごとの最速タイム', tabs: ['yuki', 'yoko', 'hoshi'], tab: k => ({ yuki: 'りんご山', yoko: 'ちょうちん横丁', hoshi: '天の川' })[k], more: true, q: 's=1',
@@ -148,7 +151,7 @@ function open(game, name, opt) {   // opt.tab＝区分のあるゲームで、�
 }
 addEventListener('keydown', e => { if (!root) return; follow = false; e.stopImmediatePropagation(); if (e.key === 'Escape') close(); }, true);
 
-const MORE = [{ dir: 'aoringo-jan', name: 'まーじゃんナイト' }, { id: 'bike', dir: 'aoringo-bike', name: 'ダウンヒルナイト' }, { dir: 'aoringo-kakoi', name: 'かこいナイト' }];   // 行き来のリンクを、この並びで出すゲーム（まーじゃん・かこいは順位表なし）
+const MORE = [{ id: 'medal', dir: 'aoringo-medal', name: 'メダルナイト' }, { dir: 'aoringo-jan', name: 'まーじゃんナイト' }, { id: 'bike', dir: 'aoringo-bike', name: 'ダウンヒルナイト' }, { dir: 'aoringo-kakoi', name: 'かこいナイト' }];   // 行き来のリンクを、この並びで出すゲーム（まーじゃん・かこいは順位表なし）
 function links(game) {   // ほかのゲームへの入口（並び順は決めてある。last＝後ろに置くゲーム）
   const d = el('nav', null, 'ao-links'); d.setAttribute('aria-label', 'ほかのゲーム');
   const top = el('a', 'トップへ', 'ao-top'); top.href = '../aoringo/'; top.setAttribute('aria-label', 'あおりんごシリーズのトップへ'); d.append(top);   // 題名の画面の左上（結果の画面では出さない）
